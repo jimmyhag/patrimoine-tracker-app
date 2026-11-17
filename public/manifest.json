@@ -1,0 +1,18 @@
+{
+  "name": "Patrimoine Tracker",
+  "short_name": "Patrimoine",
+  "description": "Suivi de patrimoine personnel",
+  "lang": "fr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#14234d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+name: Deploy to Firebase Hosting
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: firebase-hosting
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Garde-fou : un test de calcul (PRU, PnL, import…) qui échoue bloque le déploiement
+      - name: Tests
+        run: npm test
+
+      # VITE_APP_VERSION : le SHA part dans l'app et revient dans les rapports
+      # d'échec. Sans lui, un rapport ne dirait pas s'il concerne du code déjà
+      # corrigé (src/utils/version.js).
+      - name: Build
+        run: npm run build
+        env:
+          VITE_APP_VERSION: ${{ github.sha }}
+
+      # Sans ça, un déploiement de code effacerait /cours.json jusqu'au prochain cron
+      - name: Récupérer les cours
+        run: node scripts/fetch-cours.mjs
+        continue-on-error: true
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: patrimoine-tracker-app
+
+  # Règles Firestore versionnées : firestore.rules (repo) = source de vérité.
+  # Le service account a les rôles firebaserules.admin + serviceusage.serviceUsageViewer.
+  deploy-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Deploy Firestore rules
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-sa.json"
+          npx --yes firebase-tools deploy --only firestore:rules --project patrimoine-tracker-app --non-interactive

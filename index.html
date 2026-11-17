@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💎</text></svg>" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#14234d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <title>Patrimoine Tracker</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!--
+      🛟 GARDE-FOU CONTRE L'ÉCRAN BLANC.
+
+      Quand un morceau de l'app manque — cache abîmé, fichier jamais
+      téléchargé, coupure réseau au mauvais moment — le navigateur affiche une
+      page vide. Rien à lire, rien à comprendre, rien à faire : c'est la pire
+      panne possible, et elle est arrivée pour de vrai sur un téléphone.
+
+      Ce script est ÉCRIT EN DUR dans la page. Il ne dépend d'aucun fichier, il
+      s'exécute donc même quand tout le reste a échoué. S'il constate que l'app
+      n'a rien affiché, il propose de repartir propre : désinscrire le service
+      worker, vider les caches, recharger. C'est le geste que je devais sinon
+      demander à la main — « supprime l'app et réinstalle-la ».
+    -->
+    <script>
+      (function () {
+        var fait = false
+        var journal = []
+        function noter(m) { if (journal.length < 6 && m) journal.push(String(m).slice(0, 140)) }
+        function secours(raison) {
+          if (fait) return
+          var racine = document.getElementById('root')
+          if (racine && racine.childNodes.length) return // l'app tourne : rien à faire
+          fait = true
+          document.body.innerHTML =
+            '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;background:#0a0a0a;color:#fff;font-family:-apple-system,system-ui,sans-serif">' +
+            '<div style="font-size:44px">💎</div>' +
+            '<h1 style="font-size:20px;margin:12px 0 6px">L\'app n\'a pas pu s\'ouvrir</h1>' +
+            '<p style="color:#a1a1aa;font-size:15px;line-height:1.5;max-width:22rem;margin:0">Des fichiers manquent sur cet appareil. Répare-la : rien ne sera perdu, tes données sont sur ton compte, pas dans le téléphone.</p>' +
+            '<button id="pt-reparer" style="margin-top:22px;padding:13px 24px;border:0;border-radius:14px;background:#2563eb;color:#fff;font:inherit;font-weight:600">Réparer et recharger</button>' +
+            '<p style="color:#52525b;font-size:12px;margin-top:18px">' + raison + '</p>' +
+            // Ce qui a réellement échoué : sans ça, un écran blanc ne raconte
+            // rien et on en est réduit aux hypothèses. Sélectionnable, pour
+            // pouvoir être envoyé tel quel.
+            '<pre id="pt-journal" style="margin-top:14px;max-width:22rem;white-space:pre-wrap;text-align:left;color:#71717a;font-size:11px;line-height:1.45;-webkit-user-select:text;user-select:text">' +
+            (journal.join('\n') || 'aucun détail') + '</pre></div>'
+          document.getElementById('pt-reparer').onclick = function () {
+            this.textContent = 'Réparation…'
+            var taches = []
+            if (window.caches) taches.push(caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n) })) }))
+            if (navigator.serviceWorker)
+              taches.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister() })) }))
+            Promise.all(taches)['catch'](function () {})['then'](function () { location.reload(true) })
+          }
+        }
+        // Un fichier n'a pas pu être chargé (script, style)
+        window.addEventListener('error', function (e) {
+          if (e.target && e.target.src) {
+            noter('fichier absent : ' + String(e.target.src).split('/').pop())
+            if (e.target.tagName === 'SCRIPT') secours('Un fichier de l\'app est introuvable.')
+          } else if (e.message) {
+            noter('erreur : ' + e.message)
+            // Une erreur de code alors que rien n'est encore affiché : inutile
+            // d'attendre, l'app ne démarrera pas.
+            setTimeout(function () { secours('L\'app s\'est arrêtée au démarrage.') }, 400)
+          }
+        }, true)
+        window.addEventListener('unhandledrejection', function (e) {
+          noter('promesse rejetée : ' + ((e.reason && (e.reason.message || e.reason)) || '?'))
+        })
+        // Ou tout s'est chargé mais rien ne s'est affiché. 4 secondes : au-delà
+        // on fixe un écran vide sans savoir quoi faire — et 8 secondes,
+        // personne n'attend.
+        setTimeout(function () { secours('L\'app n\'a rien affiché au bout de 4 secondes.') }, 4000)
+      })()
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

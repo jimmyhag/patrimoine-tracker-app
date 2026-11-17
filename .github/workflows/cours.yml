@@ -1,0 +1,61 @@
+name: Publier les cours
+
+# Yahoo répond parfaitement depuis un serveur mais refuse les appels navigateur
+# (pas de CORS). On récupère donc les cours ici et on les publie dans
+# /cours.json sur le site : l'app les lit en même origine, sans proxy.
+# Euronext Paris cote de 9h à 17h30, soit 7h-15h30 UTC l'été et 8h-16h30 UTC
+# l'hiver : les heures UTC ci-dessous couvrent les deux saisons.
+#
+# ⏱️ Toutes les heures pendant la séance, plus une fois après la clôture.
+# Sans la Cloud Function `quote` (non déployée : plan Blaze requis), ce fichier
+# est la SEULE source de cours de l'app. Or GitHub décale ou saute souvent les
+# tâches planifiées (relevé d'octobre 2026 : 2 passages par jour au lieu de 3,
+# avec des heures de retard, parfois aucun). Plus d'essais = un cours rarement
+# vieux de plus d'une heure ou deux. Minutes 23 et 47 : loin de :00 et :05, les
+# créneaux où GitHub est le plus chargé. ~2 min par passage, ~11 passages par
+# jour ouvré : ~500 min/mois, dans les minutes gratuites du dépôt privé.
+on:
+  schedule:
+    - cron: '23 7-16 * * 1-5' # toutes les heures en séance (jours ouvrés)
+    - cron: '47 16 * * 1-5' # après la clôture d'hiver (16h30 UTC) : le cours de clôture
+  workflow_dispatch:
+
+# Un seul déploiement à la fois (évite les collisions avec le déploiement du code)
+concurrency:
+  group: firebase-hosting
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # VITE_APP_VERSION : le SHA part dans l'app et revient dans les rapports
+      # d'échec. Sans lui, un rapport ne dirait pas s'il concerne du code déjà
+      # corrigé (src/utils/version.js).
+      - name: Build
+        run: npm run build
+        env:
+          VITE_APP_VERSION: ${{ github.sha }}
+
+      - name: Récupérer les cours
+        run: node scripts/fetch-cours.mjs
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: patrimoine-tracker-app

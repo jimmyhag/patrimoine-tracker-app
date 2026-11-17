@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light dark;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent; /* pas de flash gris au tap (iOS/Android) */
+}
+
+body {
+  @apply bg-gray-100 text-gray-900 font-sans antialiased;
+  padding-bottom: env(safe-area-inset-bottom);
+  overscroll-behavior-y: contain; /* pas de rebond/scroll chaîné derrière l'app */
+}
+
+.dark body {
+  @apply bg-[#0a0a0a] text-gray-100;
+}
+
+/* Réactivité tactile : supprime le délai de double-tap sur les boutons */
+button,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+/* Chiffres alignés dans les tableaux */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* iOS/Safari : les champs date ont une largeur intrinsèque incompressible et
+   débordent de leur colonne de grille (ex. Date + Plateforme côte à côte).
+   On neutralise le style système et on aligne leur hauteur sur les autres champs. */
+input[type='date'] {
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2.625rem; /* même hauteur que py-2 + text-base (mobile) */
+}
+@media (min-width: 640px) {
+  input[type='date'] {
+    height: 2.375rem; /* py-2 + text-sm (desktop) */
+  }
+}
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* Colonne figée des tableaux à défilement horizontal (fond = fond des Cards) */
+.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+}
+.dark .sticky-col {
+  background: #16181d;
+}
+
+/* Modales : fondu du voile + glissement du bottom sheet */
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sheet-in {
+  from { transform: translateY(24px); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
+}
+.animate-backdrop { animation: backdrop-in 0.15s ease-out; }
+.animate-sheet { animation: sheet-in 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-backdrop,
+  .animate-sheet { animation: none; }
+}

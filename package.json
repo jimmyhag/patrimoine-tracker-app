@@ -1,0 +1,50 @@
+{
+  "name": "patrimoine-tracker",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "deploy": "npm run build && npx --yes firebase-tools deploy --only hosting --project patrimoine-tracker-app",
+    "deploy:functions": "npx --yes firebase-tools deploy --only functions --project patrimoine-tracker-app",
+    "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.{js,jsx,css}\"",
+    "coverage": "vitest run --coverage",
+    "check": "npm run lint && npm run test && npm run build",
+    "test:rules": "npx --yes firebase-tools emulators:exec --only firestore --project patrimoine-tracker-test \"vitest run --config vitest.rules.config.js\"",
+    "types": "tsc -p jsconfig.json",
+    "rapports": "node scripts/rapports.mjs",
+    "utilisateurs": "node scripts/utilisateurs.mjs"
+  },
+  "dependencies": {
+    "firebase": "^12.17.1",
+    "lucide-react": "^0.451.0",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^2.13.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@firebase/rules-unit-testing": "^5.0.1",
+    "@testing-library/react": "^16.3.2",
+    "@vitejs/plugin-react": "^4.3.3",
+    "@vitest/coverage-v8": "^4.1.10",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.11.0",
+    "jsdom": "^29.1.1",
+    "knip": "^6.43.0",
+    "postcss": "^8.4.47",
+    "prettier": "^3.9.6",
+    "tailwindcss": "^3.4.14",
+    "typescript": "^7.0.2",
+    "vite": "^5.4.10",
+    "vitest": "^4.1.10"
+  }
+}

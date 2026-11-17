@@ -1,0 +1,28 @@
+name: Qui utilise l'app
+
+# Combien de comptes, combien sont revenus. Le résultat s'affiche dans la trace
+# du job — il n'est écrit nulle part et ne contient aucun identifiant.
+#
+# Le script ne demande à Firestore QUE la date de dernière écriture de chaque
+# compte (masque de champs) : les soldes et les placements ne sont jamais lus.
+on:
+  schedule:
+    - cron: '0 7 * * 1' # lundi matin, pour voir la semaine écoulée
+  workflow_dispatch:
+
+jobs:
+  compter:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Compter
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/utilisateurs.mjs | tee -a "$GITHUB_STEP_SUMMARY"

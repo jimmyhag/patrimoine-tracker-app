@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.firebase/
+.DS_Store
+*.log
+.env
+.env.local
+coverage/
+
+# Résumé de la dernière relève des rapports : sert de corps d’issue au
+# workflow, ne concerne pas le dépôt.
+rapports/_derniers.md
+
+# Claude Code local settings and the worktrees of delegated agents
+.claude/settings.local.json
+.claude/worktrees/

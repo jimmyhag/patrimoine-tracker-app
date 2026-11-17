@@ -1,0 +1,35 @@
+// Règles de sécurité Firestore — SOURCE DE VÉRITÉ, déployées automatiquement
+// par le CI (job deploy-rules) à chaque push sur main.
+// Console : https://console.firebase.google.com/project/patrimoine-tracker-app/firestore/rules
+//
+// Principe : chaque utilisateur ne peut lire et écrire QUE son propre document.
+// Personne d'autre (même connecté) ne peut voir les données d'un autre compte.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // 📮 Boîte aux lettres À SENS UNIQUE pour les rapports d'échec de lecture
+    // (relevé PDF ou import d'achats refusé). On peut y DÉPOSER, jamais lire,
+    // modifier ni supprimer — même son propre dépôt, même connecté. Seul
+    // l'administrateur du projet y accède (scripts/rapports.mjs), et le
+    // contenu est anonymisé côté navigateur avant l'envoi
+    // (utils/statementDiagnostic.js).
+    match /rapports/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'source', 'app', 'cree', 'octets', 'tronque', 'json'])
+        && request.resource.data.json is string
+        // 800 000 octets côté app : la marge couvre le reste du document.
+        && request.resource.data.json.size() <= 900000
+        && request.resource.data.cree == request.time;
+      allow read, update, delete: if false;
+    }
+    // Tout le reste est interdit par défaut
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

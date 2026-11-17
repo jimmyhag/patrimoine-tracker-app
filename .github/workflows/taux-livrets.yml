@@ -1,0 +1,37 @@
+name: Révision des taux des livrets
+
+# Les taux réglementés (Livret A, LDDS, LEP) sont révisés les 1ᵉʳ février et
+# 1ᵉʳ août. Ce workflow lit les pages officielles et met à jour l'app tout
+# seul (ou ouvre une issue s'il n'est pas sûr). Relances les 3 et 8 du mois
+# au cas où les pages officielles tardent à être mises à jour.
+on:
+  schedule:
+    - cron: '0 7 1 2 *' # 1ᵉʳ février 07:00 UTC
+    - cron: '0 7 3 2 *'
+    - cron: '0 7 8 2 *'
+    - cron: '0 7 1 8 *' # 1ᵉʳ août 07:00 UTC
+    - cron: '0 7 3 8 *'
+    - cron: '0 7 8 8 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write # pour relancer le workflow de déploiement après le push
+
+jobs:
+  update-taux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Vérifier et mettre à jour les taux
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/update-taux.mjs
