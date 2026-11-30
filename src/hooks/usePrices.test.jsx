@@ -123,6 +123,27 @@ describe('Les cours de bourse en direct', () => {
   })
 })
 
+// Spec cours-publie-date : le fichier publié porte l'heure de chaque cotation.
+describe('Un cours publié est daté de sa cotation', () => {
+  it('Un cours publié plus ancien ne remplace pas un cours connu plus récent', async () => {
+    // 09h10 à Paris le lundi 30/11 = 08h10 UTC
+    avecEtf({ cours: 34.17, coursAt: '2026-11-30T08:10:00.000Z' })
+    // Publié le 28/11 à 01h16 (00h16 UTC), coté le 27/11 à 17h35 (16h35 UTC)
+    reseau({
+      direct: null,
+      fichier: {
+        at: '2026-11-28T00:16:00.000Z',
+        usdEur: 0.86,
+        cours: { 'ESE.PA': { price: 33.7725, currency: 'EUR', at: '2026-11-27T16:35:00.000Z' } },
+      },
+    })
+    const { result } = renderHook(() => usePrices())
+    await act(() => result.current.refreshAll({ silent: true }))
+    // Rien d'écrit : le cours reste 34,17 € coté le 30/11 à 09h10
+    expect(patch).not.toHaveBeenCalled()
+  })
+})
+
 // Décisions Q4 et Q10 : ce que les cours reçus écrivent, en plus des scénarios.
 describe('écriture de coursAt', () => {
   it('un nouveau cours s’écrit avec l’heure de sa cotation', async () => {

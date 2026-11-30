@@ -1,6 +1,6 @@
 # Un cours publié est daté de sa cotation, pas de sa publication
 
-**Statut : 🟡 Prêt pour le dev**
+**Statut : 🟢 Implémenté**
 
 Session du 2026-11-30, avec Jimmy.
 

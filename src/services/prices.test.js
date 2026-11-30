@@ -3,6 +3,7 @@
 // silencieusement dans le patrimoine, le PnL, l'allocation et le Conseiller.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchCryptoPrice, fetchStockPrice, parseYahooChart } from './prices'
+import { heureDuCours } from '../utils/format'
 
 const repond = (json, ok = true) =>
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok, status: ok ? 200 : 503, json: async () => json })))
@@ -135,5 +136,38 @@ describe('fetchStockPrice — fichier publié en parallèle', () => {
     const meta = { regularMarketPrice: 30.12, currency: 'EUR', regularMarketTime: 1793112120 }
     repondreDirect({ ok: true, json: async () => ({ chart: { result: [{ meta }] } }) })
     expect((await cours).price).toBe(30.12)
+  })
+})
+
+// Spec cours-publie-date : le fichier publié porte l'heure de chaque cotation.
+// Avant, l'app datait tout cours publié de l'heure de publication du fichier :
+// la clôture du vendredi 17h35 se lisait « cours du 28/11 à 01h16 ».
+describe('Un cours publié est daté de sa cotation', () => {
+  // 01h16 à Paris le 28/11/2026 = 00h16 UTC ; 17h35 le 27/11 = 16h35 UTC
+  const PUBLICATION = '2026-11-28T00:16:00.000Z'
+  const CLOTURE_VENDREDI = '2026-11-27T16:35:00.000Z'
+  const fichier = (quote) => ({ at: PUBLICATION, usdEur: 0.86, cours: { 'ESE.PA': quote } })
+  // Aucune source directe ne répond : seul le fichier publié parle
+  const seulLeFichier = (corps) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        if (!String(url).startsWith('/cours.json')) throw new Error('réseau')
+        return { ok: true, status: 200, json: async () => corps }
+      })
+    )
+
+  it("La carte affiche l'heure de la cotation, pas celle de la publication", async () => {
+    seulLeFichier(fichier({ price: 33.7725, currency: 'EUR', at: CLOTURE_VENDREDI }))
+    const cours = await fetchStockPrice('ESE.PA')
+    expect(cours).toEqual({ price: 33.7725, at: CLOTURE_VENDREDI })
+    // Le lundi 30/11 à 9h11, le libellé que montre la carte (CoursCard)
+    expect(heureDuCours(cours.at, new Date('2026-11-30T08:11:00.000Z'))).toBe('cours du 27/11 à 17h35')
+  })
+
+  it('Un ancien fichier sans heure par titre reste daté par sa publication', async () => {
+    seulLeFichier(fichier({ price: 33.7725, currency: 'EUR' }))
+    const { at } = await fetchStockPrice('ESE.PA')
+    expect(at).toBe(PUBLICATION)
   })
 })
