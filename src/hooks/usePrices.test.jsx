@@ -142,6 +142,22 @@ describe('Un cours publié est daté de sa cotation', () => {
     // Rien d'écrit : le cours reste 34,17 € coté le 30/11 à 09h10
     expect(patch).not.toHaveBeenCalled()
   })
+
+  it("Un cours publié à l'heure illisible garde le cours connu", async () => {
+    avecEtf({ cours: 34.17, coursAt: '2026-11-30T08:10:00.000Z' })
+    reseau({
+      direct: null,
+      fichier: {
+        at: '2026-11-28T00:16:00.000Z',
+        usdEur: 0.86,
+        cours: { 'ESE.PA': { price: 33.7725, currency: 'EUR', at: 'pas une heure' } },
+      },
+    })
+    const { result } = renderHook(() => usePrices())
+    await act(() => result.current.refreshAll({ silent: true }))
+    // Un cours sans heure lisible ne se confronte à rien : il n'écrit pas
+    expect(patch).not.toHaveBeenCalled()
+  })
 })
 
 // Décisions Q4 et Q10 : ce que les cours reçus écrivent, en plus des scénarios.

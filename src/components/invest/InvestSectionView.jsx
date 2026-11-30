@@ -42,12 +42,10 @@ export default function InvestSectionView({ sectionKey }) {
 
   const refresh = async () => {
     setRefreshingOne(true)
+    // Le hook écrit le cours reçu, sauf s'il est coté avant le cours connu
     const quote = await prices.refreshOne(sectionKey)
     setRefreshingOne(false)
-    if (quote != null) {
-      setCours(quote.price, quote.at)
-      toast('Cours mis à jour', 'success')
-    }
+    if (quote != null) toast('Cours mis à jour', 'success')
   }
 
   // action.compteId : compte à débiter (achat) / créditer (vente) pour garder

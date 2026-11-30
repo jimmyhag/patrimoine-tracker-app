@@ -167,6 +167,9 @@ export async function fetchStockPrice(ticker = 'ESE.PA') {
   // Un ancien fichier, sans heure par titre, reste daté de sa publication.
   // Le taux USD→EUR, relevé au moment de publier, garde l'`at` du fichier.
   const at = quote.at != null ? dateIso(quote.at) : dateIso(publie.at)
+  // Une heure de titre illisible : comme une source muette. Un cours sans
+  // heure ne se confronterait à rien et écraserait un cours connu, daté.
+  if (quote.at != null && !at) throw new Error('aucune source de cours ne répond')
   return { price: await toEur(quote, publie.usdEur, publie.at), at }
 }
 
