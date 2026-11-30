@@ -15,6 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 // sinon l'app conseille d'acheter quelque chose qu'elle ne sait pas suivre.
 import { ETFS_PEA } from '../src/utils/etfsPea.js'
 import { titresDeLaCote } from '../src/utils/coteUs.js'
+import { coterPourPublier, fichierCours, lireCotation } from './cotation.mjs'
 
 // Tickers publiés. ESE.PA = ETF S&P 500 (défaut de l'app) ; les autres couvrent
 // les ETF les plus courants pour que chacun trouve le sien. Ceux du plan sont
@@ -175,14 +176,16 @@ const CRYPTOS = { ETH: 'ETH-EUR', BTC: 'BTC-EUR' }
 const YAHOO = 'https://query1.finance.yahoo.com/v8/finance/chart/'
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; patrimoine-tracker)' }
 
-async function fetchQuote(ticker) {
+// La réponse « chart » brute de Yahoo pour un ticker
+async function fetchChart(ticker) {
   const res = await fetch(`${YAHOO}${encodeURIComponent(ticker)}`, { headers: UA })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  const meta = (await res.json())?.chart?.result?.[0]?.meta
-  const price = Number(meta?.regularMarketPrice)
-  if (!Number.isFinite(price) || price <= 0) throw new Error('cours introuvable')
-  return { price, currency: meta?.currency || 'EUR' }
+  return res.json()
 }
+
+// Pour vérifier qu'un titre cote ou lire un taux : l'heure n'y est pas exigée.
+// Un cours PUBLIÉ passe par coterPourPublier (cotation.mjs), qui l'exige.
+const fetchQuote = async (ticker) => lireCotation(await fetchChart(ticker))
 
 // Clôture de chaque mois sur les 5 dernières années → { 'YYYY-MM': prix }.
 // interval=1mo renvoie la clôture du dernier jour coté du mois : exactement la
@@ -251,27 +254,12 @@ async function fetchUsdEur() {
   return null
 }
 
-// Récupère par petits paquets : à la file, sept cents cours prendraient des
-// minutes ; tous d'un coup, Yahoo nous jetterait.
-async function parPaquets(liste, taille, travail) {
-  const restant = [...liste]
-  const ouvriers = Array.from({ length: taille }, async () => {
-    while (restant.length) {
-      const item = restant.shift()
-      await travail(item)
-    }
-  })
-  await Promise.all(ouvriers)
-}
-
-const cours = {}
+// Les tickers de l'app d'abord, un par un et chacun dans le journal du robot
+const principaux = await coterPourPublier(TICKERS, { lireJson: fetchChart, parallele: 1 })
+const cours = principaux.cours
 for (const ticker of TICKERS) {
-  try {
-    cours[ticker] = await fetchQuote(ticker)
-    console.log(`✓ ${ticker} : ${cours[ticker].price} ${cours[ticker].currency}`)
-  } catch (e) {
-    console.warn(`✗ ${ticker} : ${e.message}`)
-  }
+  if (cours[ticker]) console.log(`✓ ${ticker} : ${cours[ticker].price} ${cours[ticker].currency} (coté ${cours[ticker].at})`)
+  else console.warn(`✗ ${ticker} : ${principaux.ecartes[ticker]}`)
 }
 
 if (!Object.keys(cours).length) {
@@ -294,14 +282,10 @@ try {
 const APUBLIER = [...new Set([...ETFS, ...ACTIONS_FR].map(([, t]) => t).concat(sp500Tickers, POPULAIRES))].filter(
   (t) => !cours[t]
 )
-let echecs = 0
-await parPaquets(APUBLIER, 8, async (ticker) => {
-  try {
-    cours[ticker] = await fetchQuote(ticker)
-  } catch {
-    echecs++ // ticker retiré, jamais deviné : voir le commentaire sur POPULAIRES
-  }
-})
+// Un ticker écarté est retiré, jamais deviné : voir le commentaire sur POPULAIRES
+const annuaire = await coterPourPublier(APUBLIER, { lireJson: fetchChart })
+Object.assign(cours, annuaire.cours)
+const echecs = Object.keys(annuaire.ecartes).length
 console.log(`Cours publiés : ${Object.keys(cours).length} tickers (${echecs} sans cotation, écartés)`)
 
 mkdirSync('dist', { recursive: true })
@@ -309,7 +293,7 @@ const usdEur = await fetchUsdEur()
 if (usdEur) console.log(`✓ taux USD→EUR : ${usdEur.toFixed(4)}`)
 writeFileSync(
   'dist/cours.json',
-  JSON.stringify({ at: new Date().toISOString(), usdEur, cours }, null, 2)
+  JSON.stringify(fichierCours({ cours, usdEur, publieLe: new Date() }), null, 2)
 )
 console.log('dist/cours.json écrit')
 

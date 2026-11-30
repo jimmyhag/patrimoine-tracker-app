@@ -104,8 +104,11 @@ export function usePrices({ auto = false } = {}) {
     [data, patch, modifier, toast]
   )
 
-  // Rafraîchit un seul cours (bouton « 🔄 Cours » d'une page) : rend
-  // { price, at } (at : heure de la cotation), ou null.
+  // Rafraîchit et persiste un seul cours (bouton « 🔄 Cours » d'une page) :
+  // rend { price, at } (at : heure de la cotation) s'il a été reçu, ou null.
+  // Même règle d'écriture que refreshAll : un cours coté avant le cours connu
+  // n'écrit rien (le bouton écrivait sans ce contrôle, et la clôture du
+  // vendredi remplaçait le cours du lundi matin).
   const refreshOne = useCallback(
     async (sectionKey) => {
       if (isDemoMode() || !data) return null
@@ -124,6 +127,14 @@ export function usePrices({ auto = false } = {}) {
             toast('Pas de symbole/ticker renseigné pour ce support — saisis le cours à la main', 'error')
             return null
           }
+          // Confronté au support du serveur, comme dans refreshAll
+          if (quote != null && aEcrire(inv, quote, { suivreHeure: inv.type !== 'crypto' })) {
+            modifier('coursSupports', { recus: { [inv.id]: quote } })
+          }
+        }
+        if (quote != null && !String(sectionKey).startsWith('inv:')) {
+          const ecriture = aEcrire(data[sectionKey], quote, { suivreHeure: sectionKey === 'bourse' })
+          if (ecriture) patch({ [sectionKey]: ecriture })
         }
         if (quote != null) {
           // Horodatage « màj il y a X » : un refresh unitaire compte aussi
@@ -136,7 +147,7 @@ export function usePrices({ auto = false } = {}) {
       }
       return null
     },
-    [data, toast]
+    [data, patch, modifier, toast]
   )
 
   // Toujours pointer sur la dernière version de refreshAll sans réarmer l'intervalle
