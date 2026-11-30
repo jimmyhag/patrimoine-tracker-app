@@ -1,6 +1,6 @@
 # Un cours publié est daté de sa cotation, pas de sa publication
 
-**Statut : 🟢 Implémenté**
+**Statut : 🟡 Prêt pour le dev**
 
 Session du 2026-11-30, avec Jimmy.
 
@@ -38,6 +38,10 @@ cours à 0 ou absurde refusé ; le mode démo.
 | Q3 | Quelle heure l'app affiche pour un cours publié ? | L'heure du titre. Celle du fichier seulement pour un fichier ancien, sans heure par titre. | Un ancien fichier encore en cache ne doit pas casser l'affichage. |
 | Q4 | Le taux USD → EUR | Inchangé : daté de la publication du fichier. | Il est relevé au moment de la publication. |
 | Q5 | Le libellé | Inchangé (`heureDuCours`). | Seule la date fournie était fausse. |
+| Q6 | Le bouton « Cours » | Même règle que l'actualisation automatique : un cours plus ancien que le cours connu n'est pas écrit (`coursAEcrire`). | Le bouton écrivait sans ce contrôle : le cours du vendredi remplaçait celui du lundi matin. |
+| Q7 | Une heure de titre illisible dans le fichier | L'app la traite comme une source qui ne répond pas : le cours connu reste. | Jamais une heure devinée ni un cours sans heure qui écrase un cours daté. |
+| Q8 | Une heure de cotation dans le futur | Le robot ne publie pas le titre (heure postérieure à la publication). | Une heure future bloquerait ensuite tout cours de ce titre, sans fin. |
+| Q9 | Les documents déjà datés de l'heure de publication | Rien à migrer : la carte se corrige à la première cotation postérieure à l'ancienne heure de publication (en séance). | Le chiffre affiché reste le bon cours ; seule son heure reste fausse, jusqu'à la prochaine séance au plus. |
 
 ## Scénarios
 
@@ -52,7 +56,7 @@ Fonctionnalité: Un cours publié est daté de sa cotation
   Scénario: Un titre sans heure de cotation n'est pas publié
     Soit Yahoo qui cote un titre sans donner l'heure de la cotation
     Quand le robot publie les cours
-    Alors le titre n'est pas dans le fichier
+    Alors le titre n'est pas dans le fichier publié, les autres oui
 
   Scénario: La carte affiche l'heure de la cotation, pas celle de la publication
     Soit le fichier publié le 28/11 à 01h16, avec ESE.PA à 33,7725 € coté le 27/11 à 17h35
@@ -72,6 +76,22 @@ Fonctionnalité: Un cours publié est daté de sa cotation
     Et seul le fichier publié qui répond, avec 33,7725 € coté le 27/11 à 17h35
     Quand l'app actualise le cours
     Alors le cours reste 34,17 € coté le 30/11 à 09h10
+
+  Scénario: Le bouton Cours ne remplace pas un cours plus récent par un plus ancien
+    Soit ESE.PA connu à 34,17 € coté le 30/11 à 09h10
+    Et seul le fichier publié qui répond, avec 33,7725 € coté le 27/11 à 17h35
+    Quand on touche le bouton « Cours »
+    Alors le cours reste 34,17 € coté le 30/11 à 09h10
+
+  Scénario: Un cours publié à l'heure illisible garde le cours connu
+    Soit seul le fichier publié qui répond, avec ESE.PA à une heure illisible
+    Quand l'app actualise le cours
+    Alors le cours connu reste
+
+  Scénario: Un titre coté dans le futur n'est pas publié
+    Soit Yahoo qui donne pour un titre une heure de cotation postérieure à la publication
+    Quand le robot publie les cours
+    Alors le titre n'est pas dans le fichier
 ```
 
 ## Hors périmètre
