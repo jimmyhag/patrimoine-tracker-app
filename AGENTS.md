@@ -16,7 +16,7 @@ assistant. `CLAUDE.md` and `GEMINI.md` only import it: edit this file, not them.
 
 ## Getting started
 
-- Node 20 (`.nvmrc`; 22 works too), npm with `package-lock.json`, and
+- Node 22 (`.nvmrc`, also used by every workflow: the Firebase CLI requires it since v16), npm with `package-lock.json`, and
   [`just`](https://github.com/casey/just) (`brew install just` on macOS,
   `apt-get install just` on Ubuntu/Debian — a fresh cloud container needs both
   `apt-get install -y just` and `npm ci`).
