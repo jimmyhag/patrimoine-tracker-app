@@ -2,6 +2,7 @@
 // L'app recommandait « iShares MSCI World Swap PEA », et taper « MSCI World PEA »
 // ne renvoyait rien — le mot « Swap » au milieu cassait la sous-chaîne exacte.
 import { describe, expect, it } from 'vitest'
+import { titreDeLaLigne } from './coteUs'
 import { chercherInstruments, motsDe } from './rechercheAnnuaire'
 
 const ANNUAIRE = [
@@ -56,6 +57,32 @@ describe('chercherInstruments — l’ordre des mots ne doit pas compter', () =>
 
   it('borne le nombre de résultats', () => {
     expect(chercherInstruments(ANNUAIRE, 'a', { max: 2 }).length).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('chercherInstruments — une action connue sous un autre nom que le sien', () => {
+  // SpaceX cote sous le nom « Space Exploration Technologies Corp. », et une
+  // foule d'ETF à levier portent « SpaceX » dans le leur : sans nom usuel, ce
+  // sont eux qu'on voyait, et pas l'action.
+  const [n, t, y] = titreDeLaLigne('SPCX', 'Space Exploration Technologies Corp. - Class A Common Stock')
+  const ETF_SPACEX = [
+    'Direxion Daily SpaceX Bull 2X ETF',
+    'Direxion Daily SpaceX Bear 2X ETF',
+    'GraniteShares 2x Long SpaceX Daily ETF',
+    'GraniteShares 2x Short SpaceX Daily ETF',
+    'Kurv SpaceX Enhanced Income ETF',
+    'ProShares Ultra SpaceX',
+    'Tradr 2X Long SpaceX Daily ETF',
+    'Tradr 2X Short SpaceX Daily ETF',
+  ].map((nom, k) => ({ n: nom, t: `ETF${k}`, y: 'etf' }))
+  const annuaire = [...ETF_SPACEX, { n, t, y }]
+
+  it('taper « SpaceX » montre l’action avant les ETF qui portent son nom', () => {
+    expect(chercherInstruments(annuaire, 'SpaceX')[0].t).toBe('SPCX')
+  })
+
+  it('le nom officiel trouve toujours l’action', () => {
+    expect(chercherInstruments(annuaire, 'Space Exploration')[0].t).toBe('SPCX')
   })
 })
 

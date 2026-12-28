@@ -5,6 +5,7 @@ import { lignesPipe, nomPropre, titreDeLaLigne, titresDeLaCote } from './coteUs'
 const NASDAQ = `Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares
 IONQ|IonQ, Inc. - Common Stock|Q|N|N|100|N|N
 ASTS|AST SpaceMobile, Inc. - Class A Common Stock|Q|N|N|100|N|N
+SPCX|Space Exploration Technologies Corp. - Class A Common Stock|Q|N|N|100|N|N
 RKLB|Rocket Lab Corporation - Common Stock|Q|N|N|100|N|N
 AAPL|Apple Inc. - Common Stock|Q|N|N|100|N|N
 QQQ|Invesco QQQ Trust, Series 1|Q|N|N|100|Y|N
@@ -55,6 +56,14 @@ describe('titresDeLaCote', () => {
   it('ne garde qu’une ligne par symbole', () => {
     const tickers = titres.map(([, t]) => t)
     expect(new Set(tickers).size).toBe(tickers.length)
+  })
+
+  it('une action de la cote porte son nom usuel', () => {
+    expect(par.SPCX.n).toBe('SpaceX (Space Exploration Technologies Corp.)')
+  })
+
+  it('un titre sans nom usuel garde son nom de la cote', () => {
+    expect(par.IONQ.n).toBe('IonQ, Inc.')
   })
 
   it('ne plante pas sur des fichiers vides ou tronqués', () => {
