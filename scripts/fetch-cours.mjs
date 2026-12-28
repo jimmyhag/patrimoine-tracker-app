@@ -14,7 +14,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 // elle : un fonds nommé par le plan doit forcément être coté et trouvable,
 // sinon l'app conseille d'acheter quelque chose qu'elle ne sait pas suivre.
 import { ETFS_PEA } from '../src/utils/etfsPea.js'
-import { titresDeLaCote } from '../src/utils/coteUs.js'
+import { NOMS_USUELS, titresDeLaCote } from '../src/utils/coteUs.js'
 import { coterPourPublier, fichierCours, lireCotation } from './cotation.mjs'
 
 // Tickers publiés. ESE.PA = ETF S&P 500 (défaut de l'app) ; les autres couvrent
@@ -279,7 +279,7 @@ try {
   console.warn(`✗ S&P 500 : ${e.message} — cours publiés sans les grandes américaines`)
 }
 
-const APUBLIER = [...new Set([...ETFS, ...ACTIONS_FR].map(([, t]) => t).concat(sp500Tickers, POPULAIRES))].filter(
+const APUBLIER = [...new Set([...ETFS, ...ACTIONS_FR].map(([, t]) => t).concat(sp500Tickers, POPULAIRES, Object.keys(NOMS_USUELS)))].filter(
   (t) => !cours[t]
 )
 // Un ticker écarté est retiré, jamais deviné : voir le commentaire sur POPULAIRES

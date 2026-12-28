@@ -43,6 +43,17 @@ export function lignesPipe(texte) {
 }
 
 /**
+ * Le nom sous lequel tout le monde connaît un titre, quand la cote en donne un
+ * autre. La recherche cherche dans le nom : « SpaceX » ne trouvait pas « Space
+ * Exploration Technologies Corp. », et rendait à la place les ETF à levier qui
+ * portent « SpaceX » dans le leur. Écrite à la main, sur demande : on ne devine
+ * pas d'avance ce que les gens tapent. Ces titres ont aussi leur cours publié
+ * (scripts/fetch-cours.mjs) : un titre qu'on prend la peine de nommer est un
+ * titre qu'on détient.
+ */
+export const NOMS_USUELS = { SPCX: 'SpaceX' }
+
+/**
  * Une ligne de la cote → [nom, ticker, type], ou null si elle n'a rien à faire
  * dans un annuaire de recherche.
  */
@@ -56,7 +67,11 @@ export function titreDeLaLigne(symbole, nom, { etf, test } = {}) {
   // Yahoo écrit les classes d'actions avec un tiret : BRK.B → BRK-B
   const t = symbole.trim().replace(/\./g, '-')
   if (!/^[A-Z][A-Z0-9-]{0,8}$/.test(t)) return null
-  return [nomPropre(nom), t, etf === 'Y' ? 'etf' : 'action']
+  // Le nom usuel en tête, pour que la recherche le classe avant les noms qui ne
+  // font que le contenir ; le nom officiel suit, pour qu'on sache ce qu'on achète.
+  const usuel = NOMS_USUELS[t]
+  const affiche = usuel ? `${usuel} (${nomPropre(nom)})` : nomPropre(nom)
+  return [affiche, t, etf === 'Y' ? 'etf' : 'action']
 }
 
 /**
