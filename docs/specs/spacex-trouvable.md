@@ -19,8 +19,8 @@ mais :
    nombreux pour remplir les huit lignes. Quelqu'un qui tape « SpaceX » voit des produits à
    levier, pas l'action.
 2. **Son cours n'arrive pas.** `SPCX` n'est pas dans le fichier des cours publiés (`/cours.json`,
-   `scripts/fetch-cours.mjs`) : il ne contient que les ETF et actions françaises de l'annuaire,
-   le S&P 500 et la liste `POPULAIRES`. Les sources en direct ne répondent pas aujourd'hui (le
+   `scripts/fetch-cours.mjs`) : il ne contient que les tickers de l'app, les cryptos, les ETF et
+   actions françaises de l'annuaire, le S&P 500 et la liste `POPULAIRES`. Les sources en direct ne répondent pas aujourd'hui (le
    relais est une autre spec). Une ligne SPCX ajoutée resterait donc sans cours.
 
 À ne pas casser : le nom des autres titres de la cote ; l'ordre des résultats pour les autres
@@ -47,17 +47,24 @@ recherches ; la règle « un cours n'est publié que s'il a été vu » (`coterP
 - **Quand** la cote est lue
 - **Alors** le titre `IONQ` s'appelle toujours « IonQ, Inc. »
 
-### Scénario : taper « SpaceX » montre l'action avant les ETF qui portent son nom
+### Scénario : taper « SpaceX » montre l’action avant les ETF qui portent son nom
 - **Étant donné** un annuaire avec l'action `SPCX` nommée par la cote et huit ETF dont le nom contient « SpaceX »
 - **Quand** on cherche « SpaceX », sans filtre de type
 - **Alors** le premier résultat est l'action `SPCX`
 
-### Scénario : le nom officiel trouve toujours l'action
+### Scénario : le nom officiel trouve toujours l’action
 - **Étant donné** le même annuaire
 - **Quand** on cherche « Space Exploration »
 - **Alors** le premier résultat est l'action `SPCX`
 
 ## Hors tests
+
+- Avec le nom usuel en tête, « Space Exploration » ne trouve plus l'action par le début de son
+  nom, mais par un mot du nom : un titre dont le nom commencerait par « Space Exploration »
+  passerait devant. Il n'en existe pas dans la cote aujourd'hui (vérifié sur `recherche.json`
+  régénéré le 28/12).
+- Le repli `fetchSP500` (quand la cote du Nasdaq ne répond pas) ne lit pas `NOMS_USUELS` : SPCX
+  n'est pas au S&P 500, sans effet aujourd'hui.
 
 - La publication du cours de `SPCX` (Q3) : `scripts/fetch-cours.mjs` n'a pas de tests. Elle se
   vérifie après la mise en ligne, en lançant le robot `cours.yml` et en lisant `/cours.json`.
