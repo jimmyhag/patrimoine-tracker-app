@@ -732,7 +732,7 @@ describe('cyclePaie — où en est-on avant la prochaine paie', () => {
 describe('budgetJusquaPaie — ce qu’il reste à vivre', () => {
   it('donne le budget du mois au prorata des jours restants', () => {
     const b = (day) =>
-      budgetJusquaPaie({ coutVie: 1200, budgetLoisirs: 300, jourPaie: 1, today: new Date(2026, 0, day) })
+      budgetJusquaPaie({ coutVie: 1200, budgetLoisirs: 300, jourPaie: 1, today: new Date(2027, 2, day) })
     expect(b(1).montant).toBeCloseTo(1500) // mois entier à vivre
     expect(b(16).montant).toBeCloseTo((1500 * 16) / 31)
     expect(b(31).montant).toBeCloseTo(1500 / 31)
@@ -741,6 +741,69 @@ describe('budgetJusquaPaie — ce qu’il reste à vivre', () => {
 
   it('vaut zéro sans budget déclaré', () => {
     expect(budgetJusquaPaie({ today: new Date(2026, 0, 16) }).montant).toBe(0)
+  })
+})
+
+// Spec « Une paie arrivée en avance n'est pas de l'argent à placer »
+// (docs/specs/paie-en-avance.md). Budget du mois : 1 000 € d'obligatoire et
+// 500 € de loisirs ; jour de paie réglé : le 1er.
+describe("Une paie arrivée en avance n'est pas de l'argent à placer", () => {
+  const vivre = (today, paieRecueLe) =>
+    budgetJusquaPaie({ coutVie: 1000, budgetLoisirs: 500, jourPaie: 1, paieRecueLe, today })
+
+  it("la paie reçue en avance n'est pas comptée comme de l'argent à placer", () => {
+    const b = vivre(new Date(2026, 11, 30), '2026-12-30')
+    expect(b.montant).toBeCloseTo(1500)
+    expect(b.joursRestants).toBe(33)
+    expect(b.prochainePaie).toBe('2027-02-01')
+  })
+
+  it('sans paie déclarée, la veille de la paie ne garde que la fin du mois', () => {
+    const b = vivre(new Date(2026, 11, 30))
+    expect(b.joursRestants).toBe(1)
+    expect(b.prochainePaie).toBe('2026-12-31')
+    expect(b.montant).toBeCloseTo((1500 * 1) / 30)
+    expect(b.montant).toBeCloseTo(50)
+  })
+
+  it("un jour de paie férié avance la paie au jour ouvré d'avant", () => {
+    const b = vivre(new Date(2026, 11, 31))
+    expect(b.montant).toBeCloseTo(1500)
+    expect(b.joursRestants).toBe(32)
+    expect(b.prochainePaie).toBe('2027-02-01')
+  })
+
+  it('un jour de paie un dimanche avance la paie au vendredi', () => {
+    const b = vivre(new Date(2027, 6, 30))
+    expect(b.montant).toBeCloseTo(1500)
+    expect(b.joursRestants).toBe(33)
+    expect(b.prochainePaie).toBe('2027-09-01')
+  })
+
+  it("une paie déclarée le mois d'avant est ignorée", () => {
+    const b = vivre(new Date(2026, 11, 30), '2026-11-30')
+    expect(b).toEqual(vivre(new Date(2026, 11, 30)))
+    expect(b.montant).toBeCloseTo(50)
+    expect(b.joursRestants).toBe(1)
+  })
+
+  it('une paie déclarée dans le futur est ignorée', () => {
+    expect(vivre(new Date(2026, 11, 28), '2026-12-30')).toEqual(vivre(new Date(2026, 11, 28)))
+  })
+
+  it('les dépenses du mois gardent le jour de paie réglé', () => {
+    const g = computeGlobal(
+      {
+        comptes: [{ id: 'cc', nom: 'Compte courant', type: 'Courant', solde: 3000, taux: 0 }],
+        historique: [],
+        objectifs: { coutVieMensuel: 1000, budgetLoisirs: 500, fondsSecuriteMois: 3, jourPaie: 1, paieRecueLe: '2026-12-30' },
+      },
+      { today: new Date(2026, 11, 30) }
+    )
+    // Le bilan compte jusqu'au 01/01/2027, jour réglé, sans avance ni déclaration…
+    expect(g.bilanMois.joursAvantPaie).toBe(2)
+    // …quand le Conseiller, lui, compte jusqu'à la paie d'après la paie déclarée
+    expect(g.joursAvantPaie).toBe(33)
   })
 })
 
@@ -1196,7 +1259,7 @@ describe('l’argent déjà promis n’est pas non plus à répartir', () => {
         // 0 % au-delà du secours : « le but du livret, c'est le secours »
         parametres: { cibleEpargne: 0, cibleBourse: 1, seuilRebalancement: 0.05, seuilAlerteCrypto: 0.5 },
       },
-      { today: new Date(2026, 0, 15) }
+      { today: new Date(2027, 2, 15) }
     )
   const voiture = [{ id: 'p1', nom: 'Voiture', montantCible: 5000, montantActuel: 5000, dateCible: '2027-06' }]
 
@@ -1661,7 +1724,7 @@ describe('Livret des projets', () => {
         objectifs: { coutVieMensuel: 1000, fondsSecuriteMois: 3, jourPaie: 1 },
         parametres: livretProjetsId ? { cibleEpargne: 0, livretProjetsId } : { cibleEpargne: 0 },
       },
-      { today: new Date(2026, 0, 1) }
+      { today: new Date(2027, 2, 1) }
     )
   const ligne = (g, id) => g.misesDeCote.lignes.find((m) => m.id === id)
 

@@ -9,13 +9,15 @@ import ProgressBar from './ui/ProgressBar'
 import { Field, NumberInput } from './ui/Form'
 import { buildAdvice } from '../utils/advisor'
 import { POCKET_COLORS } from '../utils/constants'
-import { formatEUR, formatPct, toNum } from '../utils/format'
+import { formatDate, formatEUR, formatPct, toNum } from '../utils/format'
 
 // Couleur de la ligne « matelas » (absente des poches d'investissement)
 const MATELAS_COLOR = '#10b981'
 const pocketColor = (key) => POCKET_COLORS[key] || MATELAS_COLOR
 
-export default function AdvisorModal({ g, onClose, onNavigate = null }) {
+// onPaieRecue(date ISO | null) : déclare la paie arrivée ce jour-là, ou
+// annule la déclaration. Sans lui, le Conseiller ne propose pas le bouton.
+export default function AdvisorModal({ g, onClose, onNavigate = null, onPaieRecue = null }) {
   // null = montant auto (disponible calculé) ; string = saisie utilisateur
   const [montantSaisi, setMontantSaisi] = useState(null)
   const advice = buildAdvice(g, { montant: montantSaisi === null ? null : toNum(montantSaisi) })
@@ -54,9 +56,32 @@ export default function AdvisorModal({ g, onClose, onNavigate = null }) {
                   l'air de bouger tout seul d'un jour à l'autre. */}
               {joursAvantPaie != null && budgetDuMois > 0 && (
                 <span className="block text-[11px]">
+                  {g.paieRecueLe && <>paie reçue le {formatDate(g.paieRecueLe).slice(0, 5)} · </>}
                   {joursAvantPaie <= 1 ? 'la paie tombe demain' : `encore ${joursAvantPaie} jours`} ·{' '}
                   {formatEUR(budgetDuMois)} pour un mois complet
                 </span>
+              )}
+              {/* L'app ne voit pas les virements : seul l'utilisateur sait que
+                  son salaire est déjà là. Le déclarer garde ce salaire pour
+                  tenir jusqu'à la paie d'après, au lieu de le proposer au
+                  placement. Un geste d'un doigt, qui se défait de même. */}
+              {onPaieRecue && g.paieRecueLe && (
+                <button
+                  type="button"
+                  onClick={() => onPaieRecue(null)}
+                  className="block text-[11px] underline text-blue-500"
+                >
+                  Annuler
+                </button>
+              )}
+              {onPaieRecue && g.paieDeclarableLe && (
+                <button
+                  type="button"
+                  onClick={() => onPaieRecue(g.paieDeclarableLe)}
+                  className="mt-1 block rounded-lg border border-blue-500/40 px-2 py-0.5 text-[11px] font-semibold text-blue-500 hover:bg-blue-500/10 transition"
+                >
+                  Ma paie est arrivée
+                </button>
               )}
               {plancherCourant > budgetRestant + 0.5 && (
                 <span className="block text-[11px]">

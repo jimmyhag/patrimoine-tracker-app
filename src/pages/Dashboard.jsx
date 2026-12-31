@@ -18,6 +18,7 @@ import ProgressBar from '../components/ui/ProgressBar'
 import SegmentedToggle from '../components/ui/SegmentedToggle'
 import { Button } from '../components/ui/Form'
 import { useData } from '../contexts/DataContext'
+import { useGoals } from '../hooks/useGoals'
 import { useHistory } from '../hooks/useHistory'
 import { useToast } from '../contexts/ToastContext'
 import { buildAdvice } from '../utils/advisor'
@@ -36,6 +37,7 @@ const BAR_COLORS = {
 export default function Dashboard({ onNavigate }) {
   const { data } = useData()
   const { hasCurrentMonthSnapshot, takeSnapshot } = useHistory()
+  const { saveGoals } = useGoals()
   const toast = useToast()
   const [advisorOpen, setAdvisorOpen] = useState(false)
   const [planOpen, setPlanOpen] = useState(false)
@@ -479,7 +481,15 @@ export default function Dashboard({ onNavigate }) {
       {/* Mises de côté — synthèse (masquée tant qu'il n'y a rien) */}
       {g.misesDeCote.lignes.length > 0 && <MisesDeCoteCard plan={g.misesDeCote} onNavigate={onNavigate} />}
 
-      {advisorOpen && <AdvisorModal g={g} onNavigate={onNavigate} onClose={() => setAdvisorOpen(false)} />}
+      {advisorOpen && (
+        <AdvisorModal
+          g={g}
+          onNavigate={onNavigate}
+          onClose={() => setAdvisorOpen(false)}
+          // Un champ simple des objectifs : patch le fusionne sans toucher au reste
+          onPaieRecue={(date) => saveGoals({ paieRecueLe: date })}
+        />
+      )}
       {planOpen && <PlanModal onNavigate={onNavigate} onClose={() => setPlanOpen(false)} />}
     </div>
   )

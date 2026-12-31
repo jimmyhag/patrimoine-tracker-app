@@ -194,8 +194,12 @@ export default function Goals() {
   const save = () => {
     // Les échéances sont des mois ('AAAA-MM') : les passer à toNum les
     // réduirait à 0 et effacerait silencieusement la date saisie.
+    // La paie déclarée reçue se règle dans le Conseiller, pas ici : l'envoyer
+    // la réduirait à 0 (toNum), ou écraserait une déclaration faite entre-temps.
     const clean = Object.fromEntries(
-      Object.entries(form).map(([k, v]) => [k, CLES_ECHEANCE.has(k) ? String(v ?? '') : toNum(v)])
+      Object.entries(form)
+        .filter(([k]) => k !== 'paieRecueLe')
+        .map(([k, v]) => [k, CLES_ECHEANCE.has(k) ? String(v ?? '') : toNum(v)])
     )
     // Les anciennes cibles par jeton sont soldées ici : leur montant vient
     // d'être repris dans `crypto`, les laisser vivre ferait ressurgir un vieux

@@ -16,6 +16,7 @@ const japon = { id: 'p1', nom: 'Japon', montantCible: 3000, montantActuel: 0, da
 
 // Livret A 3 000 € = tout l'argent de secours (3 × 1 000) ; le courant garde
 // 1 000 € jusqu'à la paie, le reste est à placer.
+// Le 1er mars 2027, un lundi : jour de paie, sans avance au jour ouvré.
 const situation = ({ courant = 3000, bourse = 2000, crypto = 0, parametres = {} } = {}) =>
   computeGlobal(
     {
@@ -31,7 +32,7 @@ const situation = ({ courant = 3000, bourse = 2000, crypto = 0, parametres = {} 
       objectifs: { coutVieMensuel: 1000, fondsSecuriteMois: 3, jourPaie: 1 },
       parametres: { cibleEpargne: 0, cibleBourse: 1, cibleCrypto: 0, profilProjets: 'equilibre', ...parametres },
     },
-    { today: new Date(2026, 0, 1) }
+    { today: new Date(2027, 2, 1) }
   )
 
 // Texte exact, espaces insécables compris : le matcher par défaut les
@@ -115,7 +116,7 @@ describe('AdvisorModal — la part des projets ne tourne plus en boucle', () => 
         objectifs: { coutVieMensuel: 1000, fondsSecuriteMois: 3, jourPaie: 1 },
         parametres: { cibleEpargne: 0, cibleBourse: 1, cibleCrypto: 0, profilProjets: 'equilibre', livretProjetsId: 'la' },
       },
-      { today: new Date(2026, 0, 1) }
+      { today: new Date(2027, 2, 1) }
     )
     monter(g)
     const projets = within(ligne('Projets'))
