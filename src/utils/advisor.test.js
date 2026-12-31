@@ -13,6 +13,8 @@ const pocket = (v) => ({ items: v > 0 ? [{ date: '2026-01-01', montantBrut: v, p
 // `today` est FIGÉ au jour de la paie : le budget « pour vivre jusqu'à la
 // prochaine paie » fond au fil du mois, donc sans date fixe les montants
 // attendus changeraient chaque jour (test rouge un matin sur deux).
+// Le 1er mars 2027 est un lundi : un jour de paie un week-end ou férié est
+// avancé au jour ouvré d'avant, un 1er ouvré garde la paie à sa date.
 const makeG = ({
   liquidites = 10000,
   courant = 0,
@@ -24,7 +26,7 @@ const makeG = ({
   epargneMensuelle = 0,
   parametres = {},
   jourPaie = 1,
-  today = new Date(2026, 0, 1),
+  today = new Date(2027, 2, 1),
 } = {}) =>
   computeGlobal(
     {
@@ -110,9 +112,9 @@ describe('buildAdvice — plancher et priorité matelas', () => {
   it('la réserve « pour vivre » fond à mesure que la paie approche', () => {
     // Cible liquidités neutralisée : sinon c'est elle qui fixe le plancher.
     const opts = { liquidites: 10000, courant: 4000, coutVie: 1000, parametres: { cibleLiquidites: 0 } }
-    const debut = buildAdvice(makeG({ ...opts, today: new Date(2026, 0, 1) }))
-    const milieu = buildAdvice(makeG({ ...opts, today: new Date(2026, 0, 16) }))
-    const veille = buildAdvice(makeG({ ...opts, today: new Date(2026, 0, 31) }))
+    const debut = buildAdvice(makeG({ ...opts, today: new Date(2027, 2, 1) }))
+    const milieu = buildAdvice(makeG({ ...opts, today: new Date(2027, 2, 16) }))
+    const veille = buildAdvice(makeG({ ...opts, today: new Date(2027, 2, 31) }))
 
     expect(debut.budgetRestant).toBeCloseTo(1000) // le mois entier reste à vivre
     expect(milieu.budgetRestant).toBeCloseTo((1000 * 16) / 31) // ~516 €
@@ -128,11 +130,11 @@ describe('buildAdvice — plancher et priorité matelas', () => {
   it('respecte le jour de paie déclaré (payé le 25, pas le 1er)', () => {
     // Le 24, la paie tombe le lendemain : presque plus rien à couvrir.
     const veille = buildAdvice(
-      makeG({ jourPaie: 25, today: new Date(2026, 0, 24), coutVie: 1000, parametres: { cibleLiquidites: 0 } })
+      makeG({ jourPaie: 25, today: new Date(2027, 0, 24), coutVie: 1000, parametres: { cibleLiquidites: 0 } })
     )
     // Le 26, on vient d'être payé : tout le cycle reste à tenir.
     const lendemain = buildAdvice(
-      makeG({ jourPaie: 25, today: new Date(2026, 0, 26), coutVie: 1000, parametres: { cibleLiquidites: 0 } })
+      makeG({ jourPaie: 25, today: new Date(2027, 0, 26), coutVie: 1000, parametres: { cibleLiquidites: 0 } })
     )
     expect(veille.joursAvantPaie).toBe(1)
     expect(lendemain.joursAvantPaie).toBe(30) // 26 janvier → 25 février
@@ -159,7 +161,7 @@ describe('cohérence allocation ↔ Conseiller', () => {
         objectifs: { coutVieMensuel: 1000, fondsSecuriteMois: 3, revenuMensuel: 2500, jourPaie: 1 },
         parametres: { cibleEpargne: 0.2, cibleBourse: 0.5, cibleCrypto: 0.3, seuilAlerteCrypto: 0.5 },
       },
-      { today: new Date(2026, 0, 1) }
+      { today: new Date(2027, 2, 1) }
     )
 
   it('annonce le même montant plaçable des deux côtés', () => {
@@ -405,7 +407,7 @@ describe('buildAdvice — mises de côté à date imposée', () => {
         // mesurerait le calendrier au lieu de la facture.
         objectifs: { coutVieMensuel: 1000, fondsSecuriteMois: 3, jourPaie: 1 },
         parametres: { cibleBourse: 0.5, cibleCrypto: 0.3, cibleTrading: 0, seuilAlerteCrypto: 0.5 },
-      }, { today: new Date(2026, 0, 1) })
+      }, { today: new Date(2027, 2, 1) })
     )
     // Une facture sortira en entier : elle est réservée en totalité
     expect(avec.reserveMisesDeCote).toBe(800)
@@ -553,7 +555,7 @@ describe('buildAdvice — poche actions en direct', () => {
         objectifs: { coutVieMensuel: 1000, fondsSecuriteMois: 3, jourPaie: 1 },
         parametres: { seuilAlerteCrypto: 0.5, ...parametres },
       },
-      { today: new Date(2026, 0, 1) }
+      { today: new Date(2027, 2, 1) }
     )
 
   it('la cible actions donne bien une ligne dans le plan d’action', () => {
@@ -598,7 +600,7 @@ describe('buildAdvice — poche actions en direct', () => {
         objectifs: { coutVieMensuel: 1000, fondsSecuriteMois: 3, epargneMensuelle: 600, jourPaie: 1 },
         parametres: { seuilAlerteCrypto: 0.5, cibleEpargne: 0.35, cibleBourse: 0.4, cibleActions: 0.25, cibleCrypto: 0 },
       },
-      { today: new Date(2026, 0, 1) }
+      { today: new Date(2027, 2, 1) }
     )
     const dca = buildAdvice(g).dca
     expect(dca.lignes.some((l) => l.key === 'actions' && l.montant > 0)).toBe(true)
@@ -623,7 +625,7 @@ describe('Livret des projets — le Conseiller', () => {
           objectifs: { coutVieMensuel: 1000, fondsSecuriteMois: 3, jourPaie: 1 },
           parametres,
         },
-        { today: new Date(2026, 0, 1) }
+        { today: new Date(2027, 2, 1) }
       )
     const sansLivret = buildAdvice(g({}))
     const avecLivret = buildAdvice(g({ livretProjetsId: 'la' }))
@@ -670,7 +672,7 @@ describe('La somme à placer donne leur part aux projets', () => {
           ...parametres,
         },
       },
-      { today: new Date(2026, 0, 1) }
+      { today: new Date(2027, 2, 1) }
     )
   const projet = (manque) => ({ id: 'p1', nom: 'Japon', montantCible: manque, montantActuel: 0, dateCible: '' })
   const ligneProjets = (a) => a.actions.find((x) => x.key === 'projets')
@@ -823,7 +825,7 @@ describe('La part des projets ne tourne plus en boucle', () => {
           ...parametres,
         },
       },
-      { today: new Date(2026, 0, 1) }
+      { today: new Date(2027, 2, 1) }
     )
   // `manque` : ce qui manque ENCORE au projet, en plus de ce qu'il a déjà
   const projet = (manque, deja = 0) => ({

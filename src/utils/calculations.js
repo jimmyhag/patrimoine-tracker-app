@@ -10,6 +10,7 @@ import { etatTrading } from './tradingTracker'
 import { computeMisesDeCote } from './misesDeCote'
 import { bilanDuMois } from './depensesMois'
 import { toNum, monthKey, todayISO } from './format'
+import { reculerAuJourOuvre } from './joursFeries'
 
 // ---- Comptes ----
 
@@ -412,6 +413,10 @@ const JOUR_MS = 24 * 60 * 60 * 1000
  * Retourne { restants, cycle, part } — part = fraction du budget mensuel qu'il
  * reste à couvrir, entre 0 et 1. Le jour de la paie, part vaut 1 : la somme
  * qui vient d'arriver doit tenir tout le cycle.
+ *
+ * C'est le cycle du jour RÉGLÉ, tel quel : le bilan des dépenses du mois le
+ * garde. L'argent à garder pour vivre suit, lui, la paie telle qu'elle arrive
+ * (cyclePaieReel : jour ouvré, paie déclarée en avance).
  */
 /**
  * @param {number} [jourPaie] jour du mois où le salaire tombe
@@ -432,22 +437,99 @@ export function cyclePaie(jourPaie = 1, today = new Date()) {
   return { restants, cycle, part: Math.min(1, restants / cycle) }
 }
 
+// "2026-12-30" → date locale à minuit ; null si la valeur n'est pas une date
+const depuisISO = (v) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? ''))
+  if (!m) return null
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return d.getMonth() === Number(m[2]) - 1 ? d : null
+}
+
+// Une déclaration ne vaut que dans les derniers jours avant la paie : plus tôt,
+// l'argent reçu n'est pas la paie du mois (spec paie-en-avance, Q3 et Q5).
+const JOURS_DECLARATION = 7
+
+/**
+ * 📅 Le cycle de paie tel que l'argent arrive vraiment sur le compte.
+ *
+ * Deux écarts avec le jour réglé (cyclePaie) :
+ *  • une paie qui tombe un samedi, un dimanche ou un jour férié arrive le jour
+ *    ouvré d'avant (la paie du 1er janvier est là le 31 décembre) ;
+ *  • l'utilisateur peut déclarer sa paie arrivée encore plus tôt
+ *    (`paieRecueLe`) : le cycle commence alors ce jour-là et court jusqu'à la
+ *    paie d'après, pour que le salaire reçu ne passe pas pour de l'argent à
+ *    placer. La déclaration n'est retenue que si elle date des 7 jours qui
+ *    précèdent la prochaine paie et n'est pas dans le futur : une fois la paie
+ *    passée, elle tombe d'elle-même, rien à effacer.
+ *
+ * @param {object} [o]
+ * @param {number} [o.jourPaie]    jour du mois réglé (1 par défaut)
+ * @param {string|null} [o.paieRecueLe] date ISO de la paie déclarée reçue
+ * @param {Date}   [o.today]       injectable pour les tests
+ * @returns {{restants: number, cycle: number, part: number, prochaine: string,
+ *   paieRecueLe: string|null, declarable: boolean}} prochaine : date ISO de la
+ *   paie qui termine le cycle ; paieRecueLe : la déclaration retenue, sinon
+ *   null ; declarable : la paie qui vient peut être déclarée aujourd'hui.
+ */
+function cyclePaieReel({ jourPaie = 1, paieRecueLe = null, today = new Date() } = {}) {
+  const j = Math.min(31, Math.max(1, Math.round(toNum(jourPaie)) || 1))
+  const auj = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  // Les paies avancées autour d'aujourd'hui, dans l'ordre. Une avance ne
+  // dépasse jamais quelques jours : du mois d'avant à trois mois plus tard, la
+  // liste encadre toujours aujourd'hui et garde la paie d'après la prochaine.
+  const paies = [-1, 0, 1, 2, 3].map((k) => {
+    const an = auj.getFullYear()
+    const mois = auj.getMonth() + k
+    return reculerAuJourOuvre(new Date(an, mois, Math.min(j, new Date(an, mois + 1, 0).getDate())))
+  })
+  const iProchaine = paies.findIndex((p) => p > auj)
+  const precedente = paies[iProchaine - 1]
+  const prochaine = paies[iProchaine]
+  const jours = (a, b) => Math.round((b - a) / JOUR_MS)
+
+  const recue = depuisISO(paieRecueLe)
+  const retenue = recue && recue <= auj && jours(recue, prochaine) <= JOURS_DECLARATION ? recue : null
+  const debut = retenue || precedente
+  const fin = retenue ? paies[iProchaine + 1] : prochaine
+  const cycle = Math.max(1, jours(debut, fin))
+  const restants = Math.max(0, jours(auj, fin))
+  return {
+    restants,
+    cycle,
+    part: Math.min(1, restants / cycle),
+    prochaine: todayISO(fin),
+    paieRecueLe: retenue ? todayISO(retenue) : null,
+    declarable: !retenue && jours(auj, prochaine) <= JOURS_DECLARATION,
+  }
+}
+
 /**
  * De quoi vivre JUSQU'À la prochaine paie : le budget du mois au prorata des
  * jours qui restent. C'est ce montant que le Conseiller laisse dormir sur le
- * compte courant — le reste peut travailler.
+ * compte courant — le reste peut travailler. La paie est celle qui arrive
+ * vraiment (cyclePaieReel) : avancée au jour ouvré, ou déclarée reçue.
  *
  * @param {object} [o]
  * @param {number} [o.coutVie]       dépenses obligatoires mensuelles
  * @param {number} [o.budgetLoisirs] budget plaisir mensuel
  * @param {number} [o.jourPaie]      jour du mois où le salaire tombe (1 par défaut)
+ * @param {string|null} [o.paieRecueLe] date ISO de la paie déclarée reçue
  * @param {Date}   [o.today]         injectable pour les tests
- * @returns {{montant: number, budgetMois: number, joursRestants: number, cycle: number}}
+ * @returns {{montant: number, budgetMois: number, joursRestants: number, cycle: number,
+ *   prochainePaie: string, paieRecueLe: string|null, paieDeclarable: boolean}}
  */
-export function budgetJusquaPaie({ coutVie, budgetLoisirs, jourPaie, today } = {}) {
+export function budgetJusquaPaie({ coutVie, budgetLoisirs, jourPaie, paieRecueLe, today } = {}) {
   const budgetMois = toNum(coutVie) + toNum(budgetLoisirs)
-  const { restants, cycle, part } = cyclePaie(jourPaie, today)
-  return { montant: budgetMois * part, budgetMois, joursRestants: restants, cycle }
+  const c = cyclePaieReel({ jourPaie, paieRecueLe, today })
+  return {
+    montant: budgetMois * c.part,
+    budgetMois,
+    joursRestants: c.restants,
+    cycle: c.cycle,
+    prochainePaie: c.prochaine,
+    paieRecueLe: c.paieRecueLe,
+    paieDeclarable: c.declarable,
+  }
 }
 
 // ---- Projections ----
@@ -699,7 +781,13 @@ export function computeGlobal(data, { today = new Date() } = {}) {
   // il ne reste que quelques jours à tenir — inutile d'immobiliser un mois
   // entier de budget sur le compte courant.
   const jourPaie = toNum(objectifs.jourPaie) || 1
-  const paie = budgetJusquaPaie({ coutVie, budgetLoisirs, jourPaie, today })
+  const paie = budgetJusquaPaie({
+    coutVie,
+    budgetLoisirs,
+    jourPaie,
+    paieRecueLe: objectifs.paieRecueLe,
+    today,
+  })
   // Coussin facultatif à garder EN PLUS sur le compte courant, en euros
   // (0 = aucun). En euros et non en « mois de dépenses » : un montant se
   // comprend sans calcul mental, et c'est ainsi qu'on pense son compte courant.
@@ -985,7 +1073,9 @@ export function computeGlobal(data, { today = new Date() } = {}) {
     recurrentes: data.recurrentes,
     budgetObligatoire: coutVie,
     budgetPlaisir: budgetLoisirs,
-    joursAvantPaie: paie.joursRestants,
+    // Le bilan compte « depuis le 1er » du mois civil : il garde le jour de
+    // paie réglé, sans avance au jour ouvré ni paie déclarée.
+    joursAvantPaie: cyclePaie(jourPaie, today).restants,
     today,
   })
 
@@ -1107,6 +1197,10 @@ export function computeGlobal(data, { today = new Date() } = {}) {
     revenuMensuel, budgetLoisirs, capaciteEpargne, tauxEpargne,
     jourPaie, joursAvantPaie: paie.joursRestants, budgetDuMois: paie.budgetMois,
     budgetJusquaPaie: paie.montant,
+    // Paie déclarée reçue (date ISO retenue, sinon null) ; la paie qui vient
+    // peut-elle être déclarée (faux à plus de 7 jours, ou déjà déclarée) ?
+    paieRecueLe: paie.paieRecueLe,
+    paieDeclarable: paie.paieDeclarable,
     // Trésorerie du compte courant : besoin calculé (jamais un pourcentage)
     margeCourant, reserveCourant, cashAPlacer, promis,
     // Livret des projets : la part des factures et des projets financés
