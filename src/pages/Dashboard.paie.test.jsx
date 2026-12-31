@@ -98,7 +98,7 @@ describe("Une paie arrivée en avance n'est pas de l'argent à placer", () => {
     await ouvrirLeConseiller(faux)
     expect(screen.getByText(/paie reçue le 30\/12/)).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler la paie reçue' }))
 
     await waitFor(() => expect(faux.document().objectifs.paieRecueLe ?? null).toBeNull())
     expect(await screen.findByRole('button', { name: 'Ma paie est arrivée' })).toBeTruthy()

@@ -1197,11 +1197,10 @@ export function computeGlobal(data, { today = new Date() } = {}) {
     revenuMensuel, budgetLoisirs, capaciteEpargne, tauxEpargne,
     jourPaie, joursAvantPaie: paie.joursRestants, budgetDuMois: paie.budgetMois,
     budgetJusquaPaie: paie.montant,
-    // Paie déclarée reçue (date ISO retenue, sinon null) ; date à enregistrer
-    // si l'utilisateur déclare la paie qui vient (null quand ce n'est pas le
-    // moment : plus de 7 jours avant, ou déjà déclarée).
+    // Paie déclarée reçue (date ISO retenue, sinon null) ; la paie qui vient
+    // peut-elle être déclarée (faux à plus de 7 jours, ou déjà déclarée) ?
     paieRecueLe: paie.paieRecueLe,
-    paieDeclarableLe: paie.paieDeclarable ? todayISO(today) : null,
+    paieDeclarable: paie.paieDeclarable,
     // Trésorerie du compte courant : besoin calculé (jamais un pourcentage)
     margeCourant, reserveCourant, cashAPlacer, promis,
     // Livret des projets : la part des factures et des projets financés

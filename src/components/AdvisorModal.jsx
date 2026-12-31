@@ -9,7 +9,7 @@ import ProgressBar from './ui/ProgressBar'
 import { Field, NumberInput } from './ui/Form'
 import { buildAdvice } from '../utils/advisor'
 import { POCKET_COLORS } from '../utils/constants'
-import { formatDate, formatEUR, formatPct, toNum } from '../utils/format'
+import { formatDate, formatEUR, formatPct, todayISO, toNum } from '../utils/format'
 
 // Couleur de la ligne « matelas » (absente des poches d'investissement)
 const MATELAS_COLOR = '#10b981'
@@ -56,7 +56,24 @@ export default function AdvisorModal({ g, onClose, onNavigate = null, onPaieRecu
                   l'air de bouger tout seul d'un jour à l'autre. */}
               {joursAvantPaie != null && budgetDuMois > 0 && (
                 <span className="block text-[11px]">
-                  {g.paieRecueLe && <>paie reçue le {formatDate(g.paieRecueLe).slice(0, 5)} · </>}
+                  {g.paieRecueLe && (
+                    <>
+                      paie reçue le {formatDate(g.paieRecueLe).slice(0, 5)}
+                      {/* Dans la ligne, pas à la place du bouton : un double
+                          appui déclarerait la paie puis l'annulerait aussitôt. */}
+                      {onPaieRecue && (
+                        <button
+                          type="button"
+                          onClick={() => onPaieRecue(null)}
+                          aria-label="Annuler la paie reçue"
+                          className="px-1.5 py-1 underline text-blue-500"
+                        >
+                          Annuler
+                        </button>
+                      )}{' '}
+                      ·{' '}
+                    </>
+                  )}
                   {joursAvantPaie <= 1 ? 'la paie tombe demain' : `encore ${joursAvantPaie} jours`} ·{' '}
                   {formatEUR(budgetDuMois)} pour un mois complet
                 </span>
@@ -65,19 +82,10 @@ export default function AdvisorModal({ g, onClose, onNavigate = null, onPaieRecu
                   son salaire est déjà là. Le déclarer garde ce salaire pour
                   tenir jusqu'à la paie d'après, au lieu de le proposer au
                   placement. Un geste d'un doigt, qui se défait de même. */}
-              {onPaieRecue && g.paieRecueLe && (
+              {onPaieRecue && budgetDuMois > 0 && g.paieDeclarable && (
                 <button
                   type="button"
-                  onClick={() => onPaieRecue(null)}
-                  className="block text-[11px] underline text-blue-500"
-                >
-                  Annuler
-                </button>
-              )}
-              {onPaieRecue && g.paieDeclarableLe && (
-                <button
-                  type="button"
-                  onClick={() => onPaieRecue(g.paieDeclarableLe)}
+                  onClick={() => onPaieRecue(todayISO())}
                   className="mt-1 block rounded-lg border border-blue-500/40 px-2 py-0.5 text-[11px] font-semibold text-blue-500 hover:bg-blue-500/10 transition"
                 >
                   Ma paie est arrivée
