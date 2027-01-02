@@ -418,7 +418,8 @@ const CONTENT = {
       b: (
         <>
           Rien à faire : l'app enregistre où tu en es, et remet à jour tant que le mois n'est pas
-          fini. Les mois passés sont figés, modifiables à la main.
+          fini. Les mois passés sont figés, modifiables à la main. Ta paie arrive avant le 1er ?
+          Touche <B>Ma paie est arrivée</B> dans le Conseiller : elle comptera dans le bon mois.
         </>
       ),
     },

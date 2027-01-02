@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// La paie déclarée reçue (spec paie-en-avance) se règle dans le Conseiller :
+// La paie déclarée reçue (specs paie-en-avance et paie-du-mois-suivant) se règle dans le Conseiller :
 // enregistrer la page Objectifs ne doit ni l'effacer ni la changer en nombre.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -21,7 +21,7 @@ afterEach(cleanup)
 describe('Objectifs et paie déclarée', () => {
   it('Enregistrer les objectifs garde la paie déclarée', async () => {
     const faux = creerFirestoreFaux({
-      objectifs: { coutVieMensuel: 1000, budgetLoisirs: 500, jourPaie: 1, paieRecueLe: '2026-12-30' },
+      objectifs: { coutVieMensuel: 1000, budgetLoisirs: 500, jourPaie: 1, paieRecueLe: '2026-12-30', paieRecueMontant: 2000 },
     })
     const QuandCharge = ({ children }) => (useData().data ? children : null)
     render(
@@ -35,6 +35,8 @@ describe('Objectifs et paie déclarée', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer' }))
 
     await waitFor(() => expect(faux.ecritures).toHaveLength(1))
-    expect(faux.document().objectifs).toMatchObject({ coutVieMensuel: 1000, paieRecueLe: '2026-12-30' })
+    expect(faux.document().objectifs).toMatchObject({ coutVieMensuel: 1000, paieRecueLe: '2026-12-30', paieRecueMontant: 2000 })
+    // Pas renvoyée du tout : une page restée ouverte écraserait sinon une déclaration plus récente
+    expect(JSON.stringify(faux.ecritures[0])).not.toMatch(/paieRecue/)
   })
 })

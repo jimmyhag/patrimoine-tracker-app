@@ -114,6 +114,12 @@ export const currentMonthKey = () => todayISO().slice(0, 7)
 // "2026-08-08" → "2026-08"
 export const monthKey = (date) => String(date || '').slice(0, 7)
 
+// "2026-12" → "2027-01"
+export function nextMonthKey(key) {
+  const [an, mois] = key.split('-').map(Number)
+  return mois === 12 ? `${an + 1}-01` : `${an}-${String(mois + 1).padStart(2, '0')}`
+}
+
 // Mois précédent celui de `from` → "2025-12" si on est en janvier 2026.
 // setDate(1) d'abord : sans ça, le 31 mars − 1 mois donnerait le 3 mars.
 export function previousMonthKey(from = new Date()) {
@@ -149,6 +155,12 @@ export function monthShort(key) {
     year: '2-digit',
   })
   return label.charAt(0).toUpperCase() + label.slice(1).replace('.', '')
+}
+
+// "2026-04" → "d'avril 2026", "2027-01" → "de janvier 2027"
+export function deMois(key) {
+  const mois = monthLabel(key).toLowerCase()
+  return /^[ao]/.test(mois) ? `d'${mois}` : `de ${mois}`
 }
 
 // Mois dans n mois → "Mars 2028" (étiquette de projection)

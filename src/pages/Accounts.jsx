@@ -20,7 +20,7 @@ import { useToast } from '../contexts/ToastContext'
 import { computeGlobal } from '../utils/calculations'
 import { ACCOUNT_TYPES, SAVINGS_PRODUCTS } from '../utils/constants'
 import { versementsInexpliques } from '../utils/depensesMois'
-import { formatEUR, formatPct, monthKey, monthLabel, previousMonthKey, toNum } from '../utils/format'
+import { currentMonthKey, deMois, formatEUR, formatPct, monthKey, monthLabel, previousMonthKey, toNum } from '../utils/format'
 import IconButton from '../components/ui/IconButton'
 
 const EMPTY_FORM = { type: 'Courant', nom: '', banque: '', taux: '', solde: '', notes: '', produit: '', lieId: '' }
@@ -412,6 +412,12 @@ export function QuickUpdateModal({ rows, moisPrecedent, onSave, onClose }) {
                     <>Renseigne ton revenu dans Objectifs pour avoir une suggestion.</>
                   )}{' '}
                   Corrige si besoin : ton appli bancaire affiche ton solde au dernier jour du mois.
+                  {moisPrecedent.paieMiseAPart > 0 && (
+                    <b className="block">
+                      N'y compte pas ta paie {deMois(currentMonthKey())} reçue en avance (
+                      {formatEUR(moisPrecedent.paieMiseAPart)}) : elle appartient à ce mois-ci.
+                    </b>
+                  )}
                 </p>
               </div>
             )}
@@ -529,7 +535,11 @@ export default function Accounts() {
         rows={agg.rows}
         moisPrecedent={
           prevEntry
-            ? { label: monthLabel(prevKey), revenu: toNum(data?.objectifs?.revenuMensuel) }
+            ? {
+                label: monthLabel(prevKey),
+                revenu: toNum(data?.objectifs?.revenuMensuel),
+                paieMiseAPart: toNum(prevEntry.paieMiseAPart),
+              }
             : null
         }
         onSave={(soldes, soldeFinMoisPrecedent) => {

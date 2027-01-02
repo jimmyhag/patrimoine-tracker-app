@@ -26,6 +26,7 @@ import {
 } from './calculations'
 import { buildAdvice } from './advisor'
 import { moisRestants } from './misesDeCote'
+import { valeursDuMois } from './operations'
 
 const achat = (date, montantBrut, prixAchat, fraisPct = 0) => ({ date, montantBrut, prixAchat, fraisPct })
 
@@ -741,6 +742,70 @@ describe('budgetJusquaPaie — ce qu’il reste à vivre', () => {
 
   it('vaut zéro sans budget déclaré', () => {
     expect(budgetJusquaPaie({ today: new Date(2026, 0, 16) }).montant).toBe(0)
+  })
+})
+
+// Spec « Une paie reçue avant le 1er compte dans le mois suivant »
+// (docs/specs/paie-du-mois-suivant.md). 5 000 € sur les comptes, dont 2 000 €
+// de paie de janvier ; fin novembre : 2 900 €.
+describe('Une paie reçue avant le 1er compte dans le mois suivant', () => {
+  const g = (today, objectifs) =>
+    computeGlobal(
+      {
+        comptes: [{ id: 'c', nom: 'Courant', type: 'Courant', solde: 5000 }],
+        historique: [{ id: 'nov', date: '2026-11-30', liquidites: 2900, bourse: 0, crypto: 0 }],
+        objectifs: { jourPaie: 1, ...objectifs },
+      },
+      { today }
+    )
+  const declaree = { paieRecueLe: '2026-12-30', paieRecueMontant: 2000 }
+
+  it('la photo de décembre ne compte pas la paie de janvier', () => {
+    expect(valeursDuMois(g(new Date(2026, 11, 30), declaree))).toMatchObject({ liquidites: 3000, paieMiseAPart: 2000 })
+  })
+
+  it('la photo de janvier compte la paie reçue fin décembre', () => {
+    const photo = valeursDuMois(g(new Date(2027, 0, 1), declaree))
+    expect(photo.liquidites).toBe(5000)
+    expect(photo).not.toHaveProperty('paieMiseAPart')
+  })
+
+  it("l'accueil ne compte pas la paie de janvier dans décembre", () => {
+    const d = g(new Date(2026, 11, 30), declaree)
+    expect(d.variationMois).toBe(100)
+    expect(d.epargneMoisCourant).toBe(100)
+    expect(d.marcheMoisCourant).toBe(0)
+    expect(d.patrimoineNet).toBe(5000)
+    expect(d.liquidites).toBe(5000)
+  })
+
+  it('une paie avancée au 31 peut encore être déclarée', () => {
+    const le31 = g(new Date(2026, 11, 31))
+    expect(le31.paieDeclarable).toBe(true)
+    expect(le31.paieMoisSuivant).toEqual({ mois: '2027-01', montant: 0 })
+    const lendemain = g(new Date(2026, 11, 31), declaree)
+    expect(lendemain.paieRecueLe).toBe('2026-12-30')
+    expect(lendemain.paieDeclarable).toBe(false)
+    expect(lendemain.paieMoisSuivant.montant).toBe(2000)
+  })
+
+  it("une paie du mois en cours n'est pas mise à part", () => {
+    const d = g(new Date(2026, 11, 22), { jourPaie: 25, paieRecueLe: '2026-12-22', paieRecueMontant: 2000 })
+    expect(d.paieRecueLe).toBe('2026-12-22')
+    expect(d.paieMoisSuivant).toBeNull()
+    expect(valeursDuMois(d).liquidites).toBe(5000)
+  })
+
+  it('une paie déclarée sans montant ne change pas la photo', () => {
+    const photo = valeursDuMois(g(new Date(2026, 11, 30), { paieRecueLe: '2026-12-30' }))
+    expect(photo.liquidites).toBe(5000)
+    expect(photo).not.toHaveProperty('paieMiseAPart')
+  })
+
+  it('en milieu de mois, la paie qui vient ne se déclare pas', () => {
+    const d = g(new Date(2026, 11, 20))
+    expect(d.paieDeclarable).toBe(false)
+    expect(d.paieMoisSuivant).toBeNull()
   })
 })
 

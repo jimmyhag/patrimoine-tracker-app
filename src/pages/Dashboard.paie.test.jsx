@@ -84,6 +84,8 @@ describe("Une paie arrivée en avance n'est pas de l'argent à placer", () => {
     await ouvrirLeConseiller(faux)
 
     fireEvent.click(boutonPaie())
+    // Le 1er est le mois suivant : le montant est demandé (spec paie-du-mois-suivant)
+    fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
 
     await waitFor(() => expect(faux.document().objectifs.paieRecueLe).toBe('2026-12-30'))
     expect(await screen.findByText(/paie reçue le 30\/12/)).toBeTruthy()
@@ -103,5 +105,47 @@ describe("Une paie arrivée en avance n'est pas de l'argent à placer", () => {
     await waitFor(() => expect(faux.document().objectifs.paieRecueLe ?? null).toBeNull())
     expect(await screen.findByRole('button', { name: 'Ma paie est arrivée' })).toBeTruthy()
     expect(screen.queryByText(/paie reçue le/)).toBeNull()
+  })
+})
+
+describe('Une paie reçue avant le 1er compte dans le mois suivant', () => {
+  it('« Ma paie est arrivée » demande le montant avant le 1er', async () => {
+    le(2026, 12, 30)
+    const faux = creerFirestoreFaux(document({ revenuMensuel: 2000 }))
+    await ouvrirLeConseiller(faux)
+
+    fireEvent.click(boutonPaie())
+    expect(screen.getByLabelText('Montant de ta paie (€)').value).toBe('2000')
+    expect(faux.document().objectifs.paieRecueLe ?? null).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
+
+    await waitFor(() =>
+      expect(faux.document().objectifs).toMatchObject({ paieRecueLe: '2026-12-30', paieRecueMontant: 2000 })
+    )
+    expect(await screen.findByText(/comptée en janvier 2027/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler la paie reçue' }))
+    await waitFor(() =>
+      expect(faux.document().objectifs).toMatchObject({ paieRecueLe: null, paieRecueMontant: null })
+    )
+  })
+
+  it("l'accueil dit que l'écart du mois ne compte pas la paie de janvier", async () => {
+    le(2026, 12, 30)
+    const faux = creerFirestoreFaux({
+      ...document({ paieRecueLe: '2026-12-30', paieRecueMontant: 2000 }),
+      historique: [{ id: 'nov', date: '2026-11-30', liquidites: 3900, bourse: 0, crypto: 0 }],
+    })
+    await ouvrirLeConseiller(faux)
+    expect(screen.getByText(/hors paie de janvier 2027/).textContent.replace(/\s/g, ' ')).toMatch(/^\+100 € ce mois-ci/)
+  })
+
+  it('une paie du mois en cours se déclare sans montant', async () => {
+    le(2026, 12, 22)
+    const faux = creerFirestoreFaux(document({ jourPaie: 25 }))
+    await ouvrirLeConseiller(faux)
+    fireEvent.click(boutonPaie())
+    await waitFor(() => expect(faux.document().objectifs.paieRecueLe).toBe('2026-12-22'))
+    expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull()
   })
 })

@@ -24,7 +24,7 @@ import { useToast } from '../contexts/ToastContext'
 import { buildAdvice } from '../utils/advisor'
 import { computeGlobal } from '../utils/calculations'
 import { POCKET_COLORS } from '../utils/constants'
-import { formatEUR, formatMois, formatPct, monthLabel, monthLabelIn } from '../utils/format'
+import { formatEUR, formatMois, formatPct, monthLabel, monthLabelIn, toNum } from '../utils/format'
 
 // Mêmes teintes que POCKET_COLORS (donut/pastilles) pour un vert unique partout
 const BAR_COLORS = {
@@ -37,7 +37,7 @@ const BAR_COLORS = {
 export default function Dashboard({ onNavigate }) {
   const { data } = useData()
   const { hasCurrentMonthSnapshot, takeSnapshot } = useHistory()
-  const { saveGoals } = useGoals()
+  const { declarerPaie } = useGoals()
   const toast = useToast()
   const [advisorOpen, setAdvisorOpen] = useState(false)
   const [planOpen, setPlanOpen] = useState(false)
@@ -486,8 +486,8 @@ export default function Dashboard({ onNavigate }) {
           g={g}
           onNavigate={onNavigate}
           onClose={() => setAdvisorOpen(false)}
-          // Un champ simple des objectifs : patch le fusionne sans toucher au reste
-          onPaieRecue={(date) => saveGoals({ paieRecueLe: date })}
+          salaire={toNum(data?.objectifs?.revenuMensuel)}
+          onPaieRecue={declarerPaie}
         />
       )}
       {planOpen && <PlanModal onNavigate={onNavigate} onClose={() => setPlanOpen(false)} />}

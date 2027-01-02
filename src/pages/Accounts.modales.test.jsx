@@ -50,6 +50,18 @@ describe('Màj rapide', () => {
     expect(texte()).toMatch(/-240/) // 1240 → 1000
   })
 
+  it('le rattrapage dit de ne pas compter la paie mise à part', () => {
+    const decembre = { label: 'Décembre 2026', revenu: 2000, paieMiseAPart: 2000 }
+    monter({ moisPrecedent: decembre })
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(texte()).toMatch(/N'y compte pas ta paie .* reçue en avance \(2.000/)
+
+    cleanup()
+    monter({ moisPrecedent: { ...decembre, paieMiseAPart: 0 } })
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(texte()).not.toMatch(/N'y compte pas ta paie/)
+  })
+
   it('signale un livret qui monte sans que son compte lié baisse', () => {
     const lies = [rows[0], { ...rows[1], lieId: 'c1' }]
     render(<QuickUpdateModal rows={lies} moisPrecedent={null} onSave={vi.fn()} onClose={vi.fn()} />)
