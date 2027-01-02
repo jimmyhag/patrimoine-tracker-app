@@ -88,6 +88,33 @@ describe('Les opérations nommées', () => {
   })
 })
 
+// Le formulaire de l'Historique n'envoie que les totaux du mois : le détail de
+// la photo ne doit pas disparaître parce qu'on corrige un solde.
+describe('Modifier un mois de l’historique', () => {
+  const details = [
+    { id: 'bourse', nom: 'S&P 500', poche: 'bourse', symbole: 'ESE.PA', montant: 500 },
+    { id: 'inv1', nom: 'AAPL', poche: 'actions', symbole: 'AAPL', montant: 400 },
+  ]
+  const decembre = { id: 'dec', date: '2026-12-31', liquidites: 5000, bourse: 900, crypto: 100, trading: 0, actions: 400, details }
+  const doc = { ...DOC, historique: [decembre] }
+  const totaux = { id: 'dec', date: '2026-12-31', liquidites: 5000, bourse: 900, crypto: 100, trading: 0 }
+  const modifie = (valeurs) => appliquer(doc, 'modifierEntree', { entree: { ...totaux, ...valeurs } }).historique[0]
+
+  it("corriger les liquidités d'un mois garde le détail des placements", () => {
+    expect(modifie({ liquidites: 3000 })).toEqual({ ...decembre, liquidites: 3000 })
+  })
+
+  it('un vieux mois sans détail reste sans ces champs (Firestore refuse undefined)', () => {
+    const vieux = appliquer({ ...DOC, historique: [totaux] }, 'modifierEntree', { entree: { ...totaux, liquidites: 3000 } })
+    expect(Object.keys(vieux.historique[0]).sort()).toEqual(Object.keys(totaux).sort())
+  })
+
+  it("corriger la bourse d'un mois ne garde pas un détail devenu faux", () => {
+    expect(modifie({ bourse: 700 })).toEqual({ ...totaux, bourse: 700 })
+    expect(modifie({ crypto: 50 })).toEqual({ ...totaux, crypto: 50 })
+  })
+})
+
 // M8 : rejouée APRÈS une autre modification (son inverse, faite ici ou
 // ailleurs), une opération déjà appliquée n'écrit rien — le registre
 // `operationsAppliquees` le sait, quelle que soit l'opération.

@@ -108,6 +108,17 @@ export const memePhoto = (entry, values) =>
   JSON.stringify(entry.details || []) === JSON.stringify(values.details) &&
   SNAPSHOT_KEYS.every((k) => Math.round(toNum(entry[k])) === values[k])
 
+/**
+ * Ce qu'une correction à la main garde de la photo d'origine : le détail des
+ * placements et la part d'actions, que le formulaire ne renvoie pas. Seulement
+ * si la bourse et la crypto n'ont pas bougé : sinon leur somme contredirait le
+ * total saisi, et l'estimation sur ce nouveau total est plus juste.
+ */
+const detailEncoreJuste = (h, entree) => {
+  if (['bourse', 'crypto'].some((k) => toNum(h[k]) !== toNum(entree[k]))) return {}
+  return Object.fromEntries(['actions', 'details'].filter((k) => h[k] !== undefined).map((k) => [k, h[k]]))
+}
+
 // ---------------------------------------------------------------------------
 // Cours
 
@@ -260,7 +271,7 @@ const OPERATIONS = {
   ajouterEntree: (d, { entree }) =>
     contientId(d.historique, entree.id) ? null : { historique: sortAsc([...d.historique, entree]) },
   modifierEntree: (d, { entree }) => ({
-    historique: sortAsc(d.historique.map((h) => (h.id === entree.id ? entree : h))),
+    historique: sortAsc(d.historique.map((h) => (h.id === entree.id ? { ...detailEncoreJuste(h, entree), ...entree } : h))),
   }),
   supprimerEntree: (d, { id }) => ({ historique: d.historique.filter((h) => h.id !== id) }),
   // La photo du mois se compare à celle du SERVEUR : identique, rien n'est
