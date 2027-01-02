@@ -16,8 +16,7 @@ import {
   previousMonthKey,
   timeAgo,
   toNum,
-  uuid,
-} from './format'
+  uuid, deMois, nextMonthKey } from './format'
 
 describe('previousMonthKey', () => {
   it('renvoie le mois précédent', () => {
@@ -192,5 +191,17 @@ describe('uuid', () => {
   it('rend des identifiants distincts', () => {
     const ids = new Set(Array.from({ length: 200 }, () => uuid()))
     expect(ids.size).toBe(200)
+  })
+})
+
+describe('deMois et nextMonthKey', () => {
+  it('élide devant une voyelle', () => {
+    expect(['2027-01', '2027-04', '2027-08', '2027-10'].map(deMois)).toEqual([
+      'de janvier 2027', "d'avril 2027", "d'août 2027", "d'octobre 2027",
+    ])
+  })
+  it('passe à l’année suivante après décembre', () => {
+    expect(nextMonthKey('2026-12')).toBe('2027-01')
+    expect(nextMonthKey('2027-08')).toBe('2027-09')
   })
 })

@@ -2,7 +2,7 @@
 // Une transaction rejouée, ou une opération restée dans la file après un
 // commit dont la réponse s'est perdue, s'applique une seconde fois sur une
 // version qui la contient déjà : le document ne doit pas bouger.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { appliquerOperation, appliquerOperationUnique, estOperation } from './operations'
 import { fusionnerPartiel, withDefaults } from './documentUtilisateur'
 
@@ -44,6 +44,7 @@ const CAS = [
   ['modifierEntree', { entree: { id: 'h1', date: '2026-09-30', liquidites: 2 } }],
   ['supprimerEntree', { id: 'h1' }],
   ['photoDuMois', { mois: '2026-10', entree: { id: 'p1', date: '2026-10-05' } }],
+  ['declarerPaie', { recueLe: '2026-10-05', montant: 2000, mois: '2026-10', entree: { id: 'p2', date: '2026-10-05' } }],
   ['reconstituerHistorique', { entrees: [{ id: 'h1', date: '2026-09-30', liquidites: 8000 }] }],
   ['ajouterAchat', { sectionKey: 'bourse', item: { id: 'b2', date: '2026-10-05', type: 'achat', montantBrut: 302, prixAchat: 30.2, fraisPct: 0, qte: 10 }, compteId: 'courant' }],
   ['ajouterAchats', { sectionKey: 'inv:inv1', items: [{ id: 'i1', date: '2026-10-05', type: 'achat', montantBrut: 1, prixAchat: 1, qte: 1 }] }],
@@ -88,6 +89,30 @@ describe('Les opérations nommées', () => {
   })
 })
 
+describe('Déclarer la paie du mois suivant', () => {
+  afterEach(() => vi.useRealTimers())
+  const args = (recueLe, montant) => ({ recueLe, montant, mois: '2026-12', entree: { id: 'dec', date: '2026-12-31' } })
+
+  it('déclarer la paie reprend la photo du mois aussitôt', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59))
+    const doc = { ...DOC, objectifs: { jourPaie: 1 } }
+    const avant = appliquer(doc, 'photoDuMois', { mois: '2026-12', entree: { id: 'p', date: '2026-12-31' } })
+    const photo = (d) => d.historique.find((h) => h.date.startsWith('2026-12'))
+
+    const apres = appliquer(avant, 'declarerPaie', args('2026-12-31', 2000))
+    expect(apres.objectifs).toMatchObject({ jourPaie: 1, paieRecueLe: '2026-12-31', paieRecueMontant: 2000 })
+    expect(photo(apres).liquidites).toBe(photo(avant).liquidites - 2000)
+    expect(photo(apres).paieMiseAPart).toBe(2000)
+    // Un autre appareil la reprend : rien à écrire, pas de va-et-vient
+    expect(appliquerOperation(apres, { nom: 'photoDuMois', args: { mois: '2026-12', entree: { id: 'z', date: '2026-12-31' } } })).toBeNull()
+
+    const annulee = appliquer(apres, 'declarerPaie', args(null, null))
+    expect(photo(annulee).liquidites).toBe(photo(avant).liquidites)
+    expect(photo(annulee)).not.toHaveProperty('paieMiseAPart')
+  })
+})
+
 // Le formulaire de l'Historique n'envoie que les totaux du mois : le détail de
 // la photo ne doit pas disparaître parce qu'on corrige un solde.
 describe('Modifier un mois de l’historique', () => {
@@ -102,6 +127,16 @@ describe('Modifier un mois de l’historique', () => {
 
   it("corriger les liquidités d'un mois garde le détail des placements", () => {
     expect(modifie({ liquidites: 3000 })).toEqual({ ...decembre, liquidites: 3000 })
+  })
+
+  it("corriger les liquidités d'une photo retire la mention de la paie", () => {
+    const photo = { ...decembre, liquidites: 3000, paieMiseAPart: 2000 }
+    const corrige = (valeurs, entree = totaux) =>
+      appliquer({ ...DOC, historique: [photo] }, 'modifierEntree', { entree: { ...entree, liquidites: 3000, ...valeurs } }).historique[0]
+    expect(corrige({ liquidites: 3200 })).not.toHaveProperty('paieMiseAPart')
+    // Le rattrapage de Comptes renvoie l'entrée entière, mention comprise
+    expect(corrige({ liquidites: 3200 }, photo)).not.toHaveProperty('paieMiseAPart')
+    expect(corrige({ date: '2026-12-30' }).paieMiseAPart).toBe(2000)
   })
 
   it('un vieux mois sans détail reste sans ces champs (Firestore refuse undefined)', () => {

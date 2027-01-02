@@ -16,7 +16,7 @@ import { computeGlobal, monthlyInvestFlows, splitSavings } from '../utils/calcul
 import { detailDuMois } from '../utils/detailHistorique'
 import { POCKET_COLORS } from '../utils/constants'
 import { couleurDansLaPoche } from '../utils/couleurSupport'
-import { currentMonthKey, formatEUR, monthLabel, monthKey, todayISO, toNum } from '../utils/format'
+import { currentMonthKey, deMois, formatEUR, monthLabel, monthKey, nextMonthKey, todayISO, toNum } from '../utils/format'
 import IconButton from '../components/ui/IconButton'
 
 function EntryForm({ initial, onSave, onClose }) {
@@ -77,6 +77,17 @@ function EntryForm({ initial, onSave, onClose }) {
 
 const LIBELLE_POCHE = { bourse: 'ETF & fonds', actions: 'Actions en direct', crypto: 'Crypto' }
 
+/** La paie du mois suivant reçue en avance, retirée des liquidités de ce mois. */
+function PaieMiseAPart({ h }) {
+  if (!(h.paieMiseAPart > 0)) return null
+  return (
+    <div className="flex justify-between gap-2 text-[13px] text-gray-500 dark:text-zinc-400">
+      <span>hors paie {deMois(nextMonthKey(monthKey(h.date)))}</span>
+      <span className="tabular shrink-0">{formatEUR(h.paieMiseAPart)}</span>
+    </div>
+  )
+}
+
 /** Les lignes détenues ce mois-là — mêmes noms et mêmes couleurs que le donut. */
 function LignesDuMois({ lignes }) {
   if (!lignes?.length) return null
@@ -132,6 +143,8 @@ export default function History() {
     for (const h of rows) m[h.id] = detailDuMois(h, supports, currentMonthKey())
     return m
   }, [rows, supports])
+
+  const aDuDetail = (h) => detailDe[h.id]?.length > 0 || h.paieMiseAPart > 0
 
   const onSnapshot = () => {
     const month = takeSnapshot()
@@ -208,7 +221,7 @@ export default function History() {
                       {/* Le détail se déplie SOUS la ligne : le tableau reste
                           une matrice qu'on compare mois par mois, et le détail
                           n'apparaît que pour celui qu'on regarde. */}
-                      {detailDe[h.id]?.length > 0 && (
+                      {aDuDetail(h) && (
                         <button
                           type="button"
                           onClick={() => setDeplie(deplie === h.id ? null : h.id)}
@@ -253,9 +266,10 @@ export default function History() {
                       </div>
                     </td>
                   </tr>
-                  {deplie === h.id && detailDe[h.id]?.length > 0 && (
+                  {deplie === h.id && aDuDetail(h) && (
                     <tr className="bg-gray-50/60 dark:bg-white/[0.02]">
                       <td colSpan={9} className="px-4 pb-3 pt-1">
+                        <PaieMiseAPart h={h} />
                         <LignesDuMois lignes={detailDe[h.id]} />
                       </td>
                     </tr>
@@ -310,6 +324,7 @@ export default function History() {
                             <span className="tabular">{valeur}</span>
                           </div>
                         ))}
+                        <PaieMiseAPart h={h} />
                         <LignesDuMois lignes={detailDe[h.id]} />
                         <div className="flex justify-between text-[13px] pt-1 mt-1 border-t border-gray-100 dark:border-white/5">
                           <span className="text-gray-500 dark:text-zinc-400">dont épargne</span>

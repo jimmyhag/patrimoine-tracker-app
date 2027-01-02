@@ -12,7 +12,7 @@
 //   • les montants alignés sur une colonne à droite (tabular), donc comparables
 //     d'un coup d'œil sans lire les libellés ;
 //   • une pastille = un segment de barre = une ligne de détail, même teinte.
-import { formatEUR, formatEURSigned, formatPct } from '../../utils/format'
+import { deMois, formatEUR, formatEURSigned, formatPct } from '../../utils/format'
 
 // Teintes claires des POCKET_COLORS : mêmes couleurs que le donut et les
 // pastilles d'allocation, éclaircies pour rester lisibles sur le bleu profond.
@@ -69,6 +69,7 @@ export default function HeroPatrimoine({ g, onNavigate = null }) {
             {formatEURSigned(Math.round(g.variationMois))}
           </span>{' '}
           ce mois-ci
+          {g.paieMoisSuivant?.montant > 0 && <> (hors paie {deMois(g.paieMoisSuivant.mois)})</>}
           {g.marcheMoisCourant != null && Math.round(g.marcheMoisCourant) !== 0 && (
             <>
               {' '}· dont{' '}

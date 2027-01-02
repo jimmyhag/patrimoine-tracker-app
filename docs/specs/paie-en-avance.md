@@ -37,6 +37,9 @@ d'un mois court ; le mode démo ; un document sans les nouveaux champs.
 | Q6 | Se tromper de bouton | Une fois la paie déclarée, la ligne affiche « paie reçue le 30/12 » et un lien « Annuler », qui efface `paieRecueLe`. | Un geste d'un doigt doit pouvoir se défaire. |
 | Q7 | Les dépenses du mois | Inchangées : elles gardent le mois civil et les jours jusqu'au jour de paie réglé. | Elles comptent « depuis le 1er », pas depuis la paie. Hors de cette demande. |
 
+Complété par `paie-du-mois-suivant.md` : quand le jour de paie tombe le mois suivant, le bouton
+demande aussi le montant.
+
 ## Scénarios
 
 Budget du mois : 1 000 € de dépenses obligatoires et 500 € de loisirs, soit 1 500 €. Jour de

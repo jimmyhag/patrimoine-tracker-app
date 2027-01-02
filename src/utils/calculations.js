@@ -504,6 +504,36 @@ function cyclePaieReel({ jourPaie = 1, paieRecueLe = null, today = new Date() } 
 }
 
 /**
+ * 📅 La paie du mois SUIVANT, arrivée avant la fin de celui-ci.
+ *
+ * Le salaire de janvier reçu le 30 décembre est bien sur le compte, mais il ne
+ * doit pas gonfler la photo de décembre. Quand le jour de paie RÉGLÉ tombe le
+ * mois prochain, la déclaration dit combien mettre à part, jusqu'à la fin du
+ * mois ; le mois suivant le compte sans rien faire. Le jour réglé, pas le jour
+ * avancé : une paie du 1er janvier arrivée le 31 est celle de janvier.
+ *
+ * @returns {{mois: string, recueLe: string|null, montant: number}|null} null
+ *   hors des derniers jours avant cette paie
+ */
+function paieDuMoisSuivant({ jourPaie = 1, paieRecueLe = null, montant = 0, today = new Date() } = {}) {
+  const j = Math.min(31, Math.max(1, Math.round(toNum(jourPaie)) || 1))
+  const auj = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const an = auj.getFullYear()
+  const mois = auj.getMonth() + 1
+  const reglee = new Date(an, mois, Math.min(j, new Date(an, mois + 1, 0).getDate()))
+  const reelle = reculerAuJourOuvre(reglee)
+  const ouverture = new Date(reelle.getFullYear(), reelle.getMonth(), reelle.getDate() - JOURS_DECLARATION)
+  if (auj < ouverture) return null
+  const recue = depuisISO(paieRecueLe)
+  const retenue = recue && recue >= ouverture && recue <= auj
+  return {
+    mois: monthKey(todayISO(reglee)),
+    recueLe: retenue ? todayISO(recue) : null,
+    montant: retenue ? Math.max(0, toNum(montant)) : 0,
+  }
+}
+
+/**
  * De quoi vivre JUSQU'À la prochaine paie : le budget du mois au prorata des
  * jours qui restent. C'est ce montant que le Conseiller laisse dormir sur le
  * compte courant — le reste peut travailler. La paie est celle qui arrive
@@ -788,6 +818,13 @@ export function computeGlobal(data, { today = new Date() } = {}) {
     paieRecueLe: objectifs.paieRecueLe,
     today,
   })
+  const paieSuivante = paieDuMoisSuivant({
+    jourPaie,
+    paieRecueLe: objectifs.paieRecueLe,
+    montant: objectifs.paieRecueMontant,
+    today,
+  })
+  const paieMiseAPart = paieSuivante?.montant || 0
   // Coussin facultatif à garder EN PLUS sur le compte courant, en euros
   // (0 = aucun). En euros et non en « mois de dépenses » : un montant se
   // comprend sans calcul mental, et c'est ainsi qu'on pense son compte courant.
@@ -1042,9 +1079,11 @@ export function computeGlobal(data, { today = new Date() } = {}) {
   // flux investis du mois), effet des cours de l'autre. null tant qu'aucun
   // mois clos n'existe : on ne compare pas à du vide.
   const refMoisClos = histoClos.length ? histoClos[histoClos.length - 1] : null
-  const variationMois = refMoisClos ? patrimoineNet - refMoisClos.net : null
+  // La paie du mois suivant déjà reçue n'est pas un gain de ce mois-ci : même
+  // retrait que dans la photo (valeursDuMois), pour que les deux écarts collent.
+  const variationMois = refMoisClos ? patrimoineNet - paieMiseAPart - refMoisClos.net : null
   const fluxMoisCourant = flows.get(moisCourant) || 0
-  const epargneMoisCourant = refMoisClos ? liquidites - refMoisClos.liquidites + fluxMoisCourant : null
+  const epargneMoisCourant = refMoisClos ? liquidites - paieMiseAPart - refMoisClos.liquidites + fluxMoisCourant : null
   const marcheMoisCourant = variationMois != null ? variationMois - epargneMoisCourant : null
   const epargneMensuelleCible = toNum(objectifs.epargneMensuelle)
   const objPatrimoine = toNum(objectifs.patrimoineNet)
@@ -1199,8 +1238,13 @@ export function computeGlobal(data, { today = new Date() } = {}) {
     budgetJusquaPaie: paie.montant,
     // Paie déclarée reçue (date ISO retenue, sinon null) ; la paie qui vient
     // peut-elle être déclarée (faux à plus de 7 jours, ou déjà déclarée) ?
-    paieRecueLe: paie.paieRecueLe,
-    paieDeclarable: paie.paieDeclarable,
+    // Une paie avancée au 31 reste déclarable : le cycle la sait arrivée, mais
+    // la photo du mois a encore besoin de son montant.
+    paieRecueLe: paie.paieRecueLe || paieSuivante?.recueLe || null,
+    paieDeclarable: !paie.paieRecueLe && !paieSuivante?.recueLe && (paie.paieDeclarable || !!paieSuivante),
+    // Le mois auquel appartient la paie qui vient, et le montant mis à part de
+    // ce mois-ci ; null quand elle tombe dans le mois en cours.
+    paieMoisSuivant: paieSuivante && { mois: paieSuivante.mois, montant: paieMiseAPart },
     // Trésorerie du compte courant : besoin calculé (jamais un pourcentage)
     margeCourant, reserveCourant, cashAPlacer, promis,
     // Livret des projets : la part des factures et des projets financés

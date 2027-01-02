@@ -198,7 +198,7 @@ export default function Goals() {
     // la réduirait à 0 (toNum), ou écraserait une déclaration faite entre-temps.
     const clean = Object.fromEntries(
       Object.entries(form)
-        .filter(([k]) => k !== 'paieRecueLe')
+        .filter(([k]) => k !== 'paieRecueLe' && k !== 'paieRecueMontant')
         .map(([k, v]) => [k, CLES_ECHEANCE.has(k) ? String(v ?? '') : toNum(v)])
     )
     // Les anciennes cibles par jeton sont soldées ici : leur montant vient

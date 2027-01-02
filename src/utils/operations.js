@@ -91,9 +91,12 @@ const SNAPSHOT_KEYS = ['liquidites', 'bourse', 'crypto', 'trading', 'actions']
  * bougent pas ; s'y ajoutent `actions` (les actions en direct) et `details`
  * (chaque ligne détenue et son montant, pour que la courbe montre la même
  * chose que le donut).
+ * La paie du mois suivant déjà reçue est retirée des liquidités et notée dans
+ * `paieMiseAPart` : un chiffre différent des soldes doit dire pourquoi.
  */
 export const valeursDuMois = (g) => ({
-  liquidites: Math.round(g.liquidites),
+  liquidites: Math.round(g.liquidites - toNum(g.paieMoisSuivant?.montant)),
+  ...(g.paieMoisSuivant?.montant > 0 ? { paieMiseAPart: Math.round(g.paieMoisSuivant.montant) } : {}),
   bourse: Math.round(g.valBourse),
   crypto: Math.round(g.valCrypto),
   // La clé v1 reprend du service : c'est la balance du carnet de trading.
@@ -106,6 +109,7 @@ export const valeursDuMois = (g) => ({
 export const memePhoto = (entry, values) =>
   !!entry &&
   JSON.stringify(entry.details || []) === JSON.stringify(values.details) &&
+  toNum(entry.paieMiseAPart) === toNum(values.paieMiseAPart) &&
   SNAPSHOT_KEYS.every((k) => Math.round(toNum(entry[k])) === values[k])
 
 /**
@@ -117,6 +121,15 @@ export const memePhoto = (entry, values) =>
 const detailEncoreJuste = (h, entree) => {
   if (['bourse', 'crypto'].some((k) => toNum(h[k]) !== toNum(entree[k]))) return {}
   return Object.fromEntries(['actions', 'details'].filter((k) => h[k] !== undefined).map((k) => [k, h[k]]))
+}
+
+/** Une entrée corrigée à la main, avec ce que la photo d'origine dit encore de juste. */
+const corrigerPhoto = (h, entree) => {
+  // Liquidités saisies à la main : la paie mise à part n'explique plus l'écart
+  // avec les soldes, la mention part avec l'ancien montant.
+  const { paieMiseAPart: _mention, ...saisie } = entree
+  const mention = h.paieMiseAPart !== undefined && toNum(h.liquidites) === toNum(entree.liquidites)
+  return { ...detailEncoreJuste(h, entree), ...saisie, ...(mention ? { paieMiseAPart: h.paieMiseAPart } : {}) }
 }
 
 // ---------------------------------------------------------------------------
@@ -271,7 +284,7 @@ const OPERATIONS = {
   ajouterEntree: (d, { entree }) =>
     contientId(d.historique, entree.id) ? null : { historique: sortAsc([...d.historique, entree]) },
   modifierEntree: (d, { entree }) => ({
-    historique: sortAsc(d.historique.map((h) => (h.id === entree.id ? { ...detailEncoreJuste(h, entree), ...entree } : h))),
+    historique: sortAsc(d.historique.map((h) => (h.id === entree.id ? corrigerPhoto(h, entree) : h))),
   }),
   supprimerEntree: (d, { id }) => ({ historique: d.historique.filter((h) => h.id !== id) }),
   // La photo du mois se compare à celle du SERVEUR : identique, rien n'est
@@ -288,6 +301,14 @@ const OPERATIONS = {
     return {
       historique: sortAsc([...d.historique.filter((h) => monthKey(h.date) !== mois), { ...entree, ...values }]),
     }
+  },
+  // La paie déclarée reçue (ou annulée : tout à null) ET la photo du mois qui
+  // en tient compte, d'un seul geste : déclarer est souvent le dernier geste
+  // du 31 au soir, et l'app fermée aussitôt laisserait sinon une photo fausse
+  // figée par le changement de mois.
+  declarerPaie: (d, { recueLe, montant, mois, entree }, contexte) => {
+    const objectifs = { ...d.objectifs, paieRecueLe: recueLe, paieRecueMontant: montant }
+    return { objectifs, ...OPERATIONS.photoDuMois({ ...d, objectifs }, { mois, entree }, contexte) }
   },
   // Mois passés reconstitués depuis un relevé, fusionnés dans l'historique du serveur
   reconstituerHistorique: (d, { entrees }) => ({ historique: fusionnerHistorique(d.historique, entrees) }),

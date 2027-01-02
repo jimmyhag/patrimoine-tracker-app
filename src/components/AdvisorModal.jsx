@@ -6,20 +6,23 @@ import { Lightbulb, PiggyBank, ShieldCheck, TrendingUp } from 'lucide-react'
 import Modal from './ui/Modal'
 import { setIntent } from './FeatureTour'
 import ProgressBar from './ui/ProgressBar'
-import { Field, NumberInput } from './ui/Form'
+import { Button, Field, NumberInput } from './ui/Form'
 import { buildAdvice } from '../utils/advisor'
 import { POCKET_COLORS } from '../utils/constants'
-import { formatDate, formatEUR, formatPct, todayISO, toNum } from '../utils/format'
+import { formatDate, formatEUR, formatPct, monthLabel, todayISO, toNum } from '../utils/format'
 
 // Couleur de la ligne « matelas » (absente des poches d'investissement)
 const MATELAS_COLOR = '#10b981'
 const pocketColor = (key) => POCKET_COLORS[key] || MATELAS_COLOR
 
-// onPaieRecue(date ISO | null) : déclare la paie arrivée ce jour-là, ou
+// onPaieRecue(date ISO | null, montant) : déclare la paie arrivée ce jour-là, ou
 // annule la déclaration. Sans lui, le Conseiller ne propose pas le bouton.
-export default function AdvisorModal({ g, onClose, onNavigate = null, onPaieRecue = null }) {
+// salaire : le revenu mensuel réglé, hors primes, qui préremplit le montant.
+export default function AdvisorModal({ g, onClose, onNavigate = null, onPaieRecue = null, salaire = 0 }) {
   // null = montant auto (disponible calculé) ; string = saisie utilisateur
   const [montantSaisi, setMontantSaisi] = useState(null)
+  // Saisie du montant de la paie : null = fermée
+  const [montantPaie, setMontantPaie] = useState(null)
   const advice = buildAdvice(g, { montant: montantSaisi === null ? null : toNum(montantSaisi) })
   const { plancherMatelas, plancherCourant, budgetDuMois, budgetRestant, joursAvantPaie, reserveMisesDeCote, manqueMatelas, disponible, aDeployer, actions, resteLiquidites, surponderees, cashDormant, dca, sansCibles, warnings } = advice
 
@@ -54,11 +57,17 @@ export default function AdvisorModal({ g, onClose, onNavigate = null, onPaieRecu
               − pour vivre jusqu'à la prochaine paie
               {/* Le chiffre fond au fil du mois : on dit pourquoi, sinon il a
                   l'air de bouger tout seul d'un jour à l'autre. */}
-              {joursAvantPaie != null && budgetDuMois > 0 && (
+              {joursAvantPaie != null && (budgetDuMois > 0 || g.paieRecueLe) && (
                 <span className="block text-[11px]">
                   {g.paieRecueLe && (
                     <>
                       paie reçue le {formatDate(g.paieRecueLe).slice(0, 5)}
+                      {g.paieMoisSuivant?.montant > 0 && (
+                        <>
+                          , comptée en {monthLabel(g.paieMoisSuivant.mois).toLowerCase()} (
+                          {formatEUR(g.paieMoisSuivant.montant)})
+                        </>
+                      )}
                       {/* Dans la ligne, pas à la place du bouton : un double
                           appui déclarerait la paie puis l'annulerait aussitôt. */}
                       {onPaieRecue && (
@@ -74,18 +83,22 @@ export default function AdvisorModal({ g, onClose, onNavigate = null, onPaieRecu
                       ·{' '}
                     </>
                   )}
-                  {joursAvantPaie <= 1 ? 'la paie tombe demain' : `encore ${joursAvantPaie} jours`} ·{' '}
-                  {formatEUR(budgetDuMois)} pour un mois complet
+                  {joursAvantPaie <= 1 ? 'la paie tombe demain' : `encore ${joursAvantPaie} jours`}
+                  {budgetDuMois > 0 && <> · {formatEUR(budgetDuMois)} pour un mois complet</>}
                 </span>
               )}
               {/* L'app ne voit pas les virements : seul l'utilisateur sait que
                   son salaire est déjà là. Le déclarer garde ce salaire pour
                   tenir jusqu'à la paie d'après, au lieu de le proposer au
                   placement. Un geste d'un doigt, qui se défait de même. */}
-              {onPaieRecue && budgetDuMois > 0 && g.paieDeclarable && (
+              {onPaieRecue && (budgetDuMois > 0 || g.paieMoisSuivant) && g.paieDeclarable && montantPaie === null && (
                 <button
                   type="button"
-                  onClick={() => onPaieRecue(todayISO())}
+                  // Paie du mois suivant : il faut son montant, pour ne pas la
+                  // compter dans la photo de ce mois-ci.
+                  onClick={() =>
+                    g.paieMoisSuivant ? setMontantPaie(salaire > 0 ? String(salaire) : '') : onPaieRecue(todayISO())
+                  }
                   className="mt-1 block rounded-lg border border-blue-500/40 px-2 py-0.5 text-[11px] font-semibold text-blue-500 hover:bg-blue-500/10 transition"
                 >
                   Ma paie est arrivée
@@ -99,6 +112,28 @@ export default function AdvisorModal({ g, onClose, onNavigate = null, onPaieRecu
             </span>
             <span className="font-semibold">{formatEUR(plancherCourant)}</span>
           </div>
+          {onPaieRecue && g.paieDeclarable && g.paieMoisSuivant && montantPaie !== null && (
+            <form
+              className="my-2 space-y-2 rounded-lg border border-blue-500/40 p-2.5"
+              onSubmit={(e) => {
+                e.preventDefault()
+                onPaieRecue(todayISO(), toNum(montantPaie) || null)
+                setMontantPaie(null)
+              }}
+            >
+              <Field label="Montant de ta paie (€)">
+                <NumberInput autoFocus min="0" value={montantPaie} onChange={(e) => setMontantPaie(e.target.value)} />
+              </Field>
+              <p className="text-[11px] text-gray-500 dark:text-zinc-400">
+                Elle comptera en {monthLabel(g.paieMoisSuivant.mois).toLowerCase()}, pas ce mois-ci. L'app ne
+                l'ajoute pas à ton compte : mets aussi ton solde à jour avant la fin du mois.
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={() => setMontantPaie(null)}>Retour</Button>
+                <Button type="submit">Valider</Button>
+              </div>
+            </form>
+          )}
           <div className="flex justify-between">
             <span className="text-gray-500 dark:text-zinc-400">− en cas de coup dur (livret)</span>
             <span className="font-semibold">{formatEUR(plancherMatelas)}</span>
